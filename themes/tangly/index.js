@@ -1434,7 +1434,7 @@ const LayoutSlug = props => {
                 <>
                   <span aria-hidden='true'>·</span>
                   <SmartLink
-                    href={`/category/${post.category}`}
+                    href={`/category/${encodeURIComponent(post.category)}`}
                     className='tangly-nav-link'
                   >
                     {post.category}
@@ -1555,7 +1555,7 @@ const Pager = ({ page = 1, postCount = 0, posts = [] }) => {
   const category = router.query.category
   const tag = router.query.tag
   const basePath = router.pathname.startsWith('/category/')
-    ? `/category/${Array.isArray(category) ? category[0] : category || ''}`
+    ? `/category/${encodeURIComponent(Array.isArray(category) ? category[0] : category || '')}`
     : router.pathname.startsWith('/tag/')
       ? `/tag/${Array.isArray(tag) ? tag[0] : tag || ''}`
       : ''
@@ -1668,7 +1668,7 @@ const LayoutCategoryIndex = props => (
       {(props.categoryOptions || []).map(category => (
         <SmartLink
           key={category.name}
-          href={`/category/${category.name}`}
+          href={`/category/${encodeURIComponent(category.name)}`}
           className='tangly-social-link'
         >
           {category.name}

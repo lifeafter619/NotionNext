@@ -21,10 +21,10 @@ import {
   collectContentImageMeta,
   resolveNotionImageDimensions
 } from '@/lib/notionImageMeta'
-import 'katex/dist/katex.min.css'
 import dynamic from 'next/dynamic'
 import {
   createContext,
+  memo,
   useContext,
   useEffect,
   useCallback,
@@ -95,9 +95,9 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
         // 可能侧栏的部分组件被错误地渲染到了 article 区域，或者选择器范围太大。
         // 无论如何，我们可以过滤掉那些 offsetParent 为 null (不可见) 或者在特定容器内的图片。
 
+        const sideRight = document.getElementById('sideRight')
+        const sideBar = document.getElementById('sideBar')
         allImages = allImages.filter(img => {
-          const sideRight = document.getElementById('sideRight')
-          const sideBar = document.getElementById('sideBar') // 假设 ID
           // 如果图片在侧栏内，则排除
           if (sideRight && sideRight.contains(img)) return false
           if (sideBar && sideBar.contains(img)) return false
@@ -185,22 +185,33 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
 
   useEffect(() => {
     if (!isBrowser) return
-    const root = document.getElementById(contentId)
-    if (!root) return
-    const fallbackTitle = post?.title
-      ? `${post.title} 配图`
-      : `${siteConfig('TITLE') || '文章'} 配图`
-    const imgs = root.querySelectorAll('img')
-    imgs.forEach((img, idx) => {
-      const currentAlt = (img.getAttribute('alt') || '').trim()
-      if (
-        !currentAlt ||
-        currentAlt === 'notion image' ||
-        currentAlt === 'Lazy loaded image'
-      ) {
-        img.setAttribute('alt', `${fallbackTitle} #${idx + 1}`)
-      }
-    })
+    const applyFallbackAlts = () => {
+      const root = document.getElementById(contentId)
+      if (!root) return
+      const fallbackTitle = post?.title
+        ? `${post.title} 配图`
+        : `${siteConfig('TITLE') || '文章'} 配图`
+      const imgs = root.querySelectorAll('img')
+      imgs.forEach((img, idx) => {
+        const currentAlt = (img.getAttribute('alt') || '').trim()
+        if (
+          !currentAlt ||
+          currentAlt === 'notion image' ||
+          currentAlt === 'Lazy loaded image'
+        ) {
+          img.setAttribute('alt', `${fallbackTitle} #${idx + 1}`)
+        }
+      })
+    }
+
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(applyFallbackAlts, {
+        timeout: 2000
+      })
+      return () => window.cancelIdleCallback?.(id)
+    }
+    const timer = window.setTimeout(applyFallbackAlts, 300)
+    return () => window.clearTimeout(timer)
   }, [contentId, post?.title, post?.id])
   // 页面文章发生变化时会执行的勾子
   useEffect(() => {
@@ -282,6 +293,24 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
     [cleanBlockMap, contentId, post?.id]
   )
 
+  const rendererComponents = useMemo(
+    () => ({
+      Button: NotionButton,
+      Code,
+      Collection,
+      Embed: NotionEmbed,
+      Equation,
+      File: NotionFile,
+      Image: NotionImage,
+      Link: NotionLink,
+      Modal,
+      Pdf,
+      Quote: NotionQuote,
+      Tweet
+    }),
+    []
+  )
+
   return (
     <>
       <div
@@ -294,20 +323,7 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
             mapPageUrl={mapPageUrl}
             mapImageUrl={mapImgUrl}
             forceCustomImages
-            components={{
-              Button: NotionButton,
-              Code,
-              Collection,
-              Embed: NotionEmbed,
-              Equation,
-              File: NotionFile,
-              Image: NotionImage,
-              Link: NotionLink,
-              Modal,
-              Pdf,
-              Quote: NotionQuote,
-              Tweet
-            }}
+            components={rendererComponents}
           />
         </NotionImageMetaContext.Provider>
 
@@ -772,4 +788,4 @@ function getSafeNotionHref(value) {
   }
 }
 
-export default NotionPage
+export default memo(NotionPage)

@@ -257,6 +257,6 @@ describe('HEO semantic markup', () => {
     const schemaTypes = Array.from(
       container.querySelectorAll('script[type="application/ld+json"]')
     ).map(script => JSON.parse(script.textContent)['@type'])
-    expect(schemaTypes).toEqual(['BlogPosting'])
+    expect(schemaTypes).toEqual(['BlogPosting', 'BreadcrumbList'])
   })
 })

@@ -6,6 +6,100 @@ import { getDynamicThemeLayout } from './dynamicThemeLayouts'
 
 export { THEMES } from '@/conf/theme.config'
 
+const TANGLY_AMBIENT_GLOW_STYLE = {
+  background: [
+    'radial-gradient(circle at 22% 28%, rgba(255, 90, 31, 0.34), transparent 46%)',
+    'radial-gradient(circle at 76% 24%, rgba(255, 179, 71, 0.22), transparent 42%)',
+    'radial-gradient(circle at 64% 76%, rgba(29, 58, 138, 0.4), transparent 50%)',
+    'radial-gradient(circle at 20% 78%, rgba(15, 181, 166, 0.22), transparent 44%)',
+    '#07070a'
+  ].join(', ')
+}
+
+const TanglyIndexLoading = () => (
+  <section
+    data-loading-theme='tangly'
+    data-loading-layout='LayoutIndex'
+    aria-hidden='true'
+    className='relative flex min-h-[100svh] w-full flex-col justify-end overflow-hidden border-b border-white/[0.08] bg-[#07070a] pt-[6.5rem] pb-[clamp(2.5rem,6vh,4.5rem)]'>
+    <div
+      className='pointer-events-none absolute -inset-[10%] z-0'
+      style={TANGLY_AMBIENT_GLOW_STYLE}
+    />
+  </section>
+)
+
+const TanglyPageLoading = () => (
+  <div
+    data-loading-theme='tangly'
+    data-loading-layout='page'
+    aria-hidden='true'
+    className='min-h-screen w-full bg-[#07070a] px-6 py-16'
+  />
+)
+
+const EditorialIndexLoading = () => (
+  <div
+    data-loading-theme='editorial'
+    data-loading-layout='LayoutIndex'
+    aria-hidden='true'
+    className='min-h-[85vh] w-full bg-[#f7f6f3] dark:bg-[#07070a]'
+  />
+)
+
+const EditorialPageLoading = () => (
+  <div
+    data-loading-theme='editorial'
+    data-loading-layout='page'
+    aria-hidden='true'
+    className='min-h-screen w-full bg-[#f7f6f3] px-5 py-12 sm:px-8 dark:bg-[#07070a]'
+  />
+)
+
+const MagzinePageLoading = () => (
+  <div
+    data-loading-theme='magzine'
+    data-loading-layout='page'
+    className='min-h-screen w-full bg-[#f6f6f1] dark:bg-black'
+  />
+)
+
+const MagzineIndexLoading = () => (
+  <div
+    data-loading-theme='magzine'
+    data-loading-layout='LayoutIndex'
+    className='pt-10 md:pt-18 w-full bg-[#f6f6f1] dark:bg-black'
+  />
+)
+
+const DefaultLayoutLoading = () => (
+  <div
+    data-loading-theme='default'
+    data-loading-layout='page'
+    aria-hidden='true'
+    className='min-h-[75vh] w-full bg-transparent px-6 py-16'
+  />
+)
+
+export const getLayoutLoading = (themeName, layoutName) => {
+  const resolvedTheme = String(themeName || BLOG.THEME || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+  const isIndex = layoutName === 'LayoutIndex'
+
+  if (resolvedTheme === 'tangly') {
+    return isIndex ? TanglyIndexLoading : TanglyPageLoading
+  }
+  if (resolvedTheme === 'editorial') {
+    return isIndex ? EditorialIndexLoading : EditorialPageLoading
+  }
+  if (resolvedTheme === 'magzine') {
+    return isIndex ? MagzineIndexLoading : MagzinePageLoading
+  }
+  return DefaultLayoutLoading
+}
+
 const normalizeThemeName = themeValue => {
   if (!themeValue || typeof themeValue !== 'string') return BLOG.THEME
   const firstTheme = themeValue.split(',')[0].trim()

@@ -78,11 +78,13 @@ const Catalog = ({
 
   // 目录自动滚动
   const tRef = useRef(null)
+  const lastActiveSectionRef = useRef(undefined)
   const tocIds = useMemo(
     () =>
       Array.isArray(toc) ? toc.map(tocItem => uuidToId(tocItem?.id || '')) : [],
     [toc]
   )
+  const tocIdSet = useMemo(() => new Set(tocIds), [tocIds])
 
   const actionSectionScrollSpy = useMemo(
     () =>
@@ -91,7 +93,6 @@ const Catalog = ({
         if (!forceSpy && tRef.current && tRef.current.offsetParent === null) {
           return
         }
-        const tocIdSet = new Set(tocIds)
         const sections = document.getElementsByClassName('notion-h')
         let prevBBox = null
         let currentSectionId = null
@@ -119,6 +120,11 @@ const Catalog = ({
           // No need to continue loop, if last element has been detected
           break
         }
+        // 仅在激活章节真正变化时更新状态与目录滚动，避免长文滚动期间反复触发重渲染和 smooth scroll
+        if (lastActiveSectionRef.current === currentSectionId) {
+          return
+        }
+        lastActiveSectionRef.current = currentSectionId
         setActiveSection(currentSectionId)
         if (onActiveSectionChange) {
           onActiveSectionChange(currentSectionId)
@@ -130,11 +136,12 @@ const Catalog = ({
           tRef.current.scrollTo({ top: targetTop, behavior: 'smooth' })
         }
       }, 200),
-    [forceSpy, onActiveSectionChange, tocIds]
+    [forceSpy, onActiveSectionChange, tocIdSet, tocIds]
   )
 
   // 目录变化时重绑监听，避免客户端切换文章后继续使用旧目录闭包。
   useEffect(() => {
+    lastActiveSectionRef.current = undefined
     window.addEventListener('scroll', actionSectionScrollSpy, { passive: true })
     actionSectionScrollSpy()
     return () => {

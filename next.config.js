@@ -571,9 +571,11 @@ const nextConfig = {
     defaultPathMap,
     { dev, dir, outDir, distDir, buildId }
   ) {
-    // export 静态导出时 忽略/pages/sitemap.xml.js ， 否则和getServerSideProps这个动态文件冲突
+    // export 静态导出时 忽略/pages/sitemap.xml.js 等动态 getServerSideProps 文件，避免静态导出冲突
     const pages = { ...defaultPathMap }
     delete pages['/sitemap.xml']
+    delete pages['/robots.txt']
+    delete pages['/llms.txt']
     delete pages['/auth']
     return pages
   }

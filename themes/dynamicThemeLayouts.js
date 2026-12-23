@@ -56,6 +56,13 @@ export const DYNAMIC_THEME_LAYOUTS = {
       ),
     { ssr: true, loading: ThemeLayoutLoading }
   ),
+  editorial: dynamic(
+    () =>
+      import('@/themes/editorial').then(mod =>
+        resolveThemeModule('editorial', mod)
+      ),
+    { ssr: true, loading: ThemeLayoutLoading }
+  ),
   endspace: dynamic(
     () =>
       import('@/themes/endspace').then(mod =>
@@ -173,6 +180,11 @@ export const DYNAMIC_THEME_LAYOUTS = {
       import('@/themes/starter').then(mod =>
         resolveThemeModule('starter', mod)
       ),
+    { ssr: true, loading: ThemeLayoutLoading }
+  ),
+  tangly: dynamic(
+    () =>
+      import('@/themes/tangly').then(mod => resolveThemeModule('tangly', mod)),
     { ssr: true, loading: ThemeLayoutLoading }
   ),
   thoughtlite: dynamic(

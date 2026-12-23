@@ -197,6 +197,15 @@ const SEO = props => {
           href={rssUrl}
         />
       )}
+      {/* GEO: LLM 站内索引发现 */}
+      {LINK && (
+        <link
+          rel='alternate'
+          type='text/plain'
+          title={`${TITLE} LLMs.txt`}
+          href={createSiteUrl(LINK, 'llms.txt')}
+        />
+      )}
       <meta name='keywords' content={keywords} />
       <meta name='description' content={description} />
       <meta name='author' content={AUTHOR} />
@@ -210,12 +219,12 @@ const SEO = props => {
       <meta property='og:locale' content={lang} />
       <meta property='og:title' content={title} />
       <meta property='og:description' content={description} />
-      <meta property='og:url' content={url} />
+      <meta property='og:url' content={canonicalUrl} />
       <meta property='og:image' content={image} />
       <meta property='og:image:width' content='1200' />
       <meta property='og:image:height' content='630' />
       <meta property='og:image:alt' content={title} />
-      <meta property='og:site_name' content={siteConfig('TITLE')} />
+      <meta property='og:site_name' content={TITLE} />
       <meta property='og:type' content={type} />
 
       {/* Twitter Card 元数据 */}
@@ -229,7 +238,9 @@ const SEO = props => {
       <meta name='twitter:image' content={image} />
       <meta name='twitter:image:alt' content={title} />
 
-      <link rel='icon' href={BLOG_FAVICON} />
+      {BLOG_FAVICON && BLOG_FAVICON !== favicon && (
+        <link rel='shortcut icon' href={BLOG_FAVICON} />
+      )}
 
       {COMMENT_WEBMENTION_ENABLE && (
         <>
@@ -276,10 +287,27 @@ const SEO = props => {
         type='application/ld+json'
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(
-            generateStructuredData(meta, siteInfo, canonicalUrl, image, AUTHOR, LINK)
+            generateStructuredData(
+              { ...meta, language },
+              siteInfo,
+              canonicalUrl,
+              image,
+              AUTHOR,
+              LINK
+            )
           )
         }}
       />
+      {meta?.type === 'Post' && (
+        <script
+          type='application/ld+json'
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(
+              generateBreadcrumbStructuredData(meta, TITLE, canonicalUrl, LINK)
+            )
+          }}
+        />
+      )}
 
       {/* DNS预取和预连接 */}
       {hasGoogleFontsUrl && (
@@ -336,9 +364,11 @@ export const generateStructuredData = (
     name: brandTitle,
     description: brandDescription,
     url: siteUrl,
+    ...(meta?.language ? { inLanguage: meta.language } : {}),
     author: {
       '@type': 'Person',
-      name: author
+      name: author,
+      ...(siteUrl ? { url: siteUrl } : {})
     },
     publisher: {
       '@type': 'Organization',
@@ -347,11 +377,22 @@ export const generateStructuredData = (
         '@type': 'ImageObject',
         url: getAbsoluteImageUrl(siteInfo?.icon, siteUrl)
       }
-    }
+    },
+    ...(siteUrl
+      ? {
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: `${normalizeSiteUrl(siteUrl)}/search?s={search_term_string}`,
+            'query-input': 'required name=search_term_string'
+          }
+        }
+      : {})
   }
 
   // 如果是文章页面，添加文章结构化数据
   if (meta?.type === 'Post') {
+    const wordCount = Number(meta?.wordCount)
+    const readTime = Number(meta?.readTime)
     return {
       '@context': 'https://schema.org',
       '@type': 'BlogPosting',
@@ -359,11 +400,14 @@ export const generateStructuredData = (
       description: meta.description,
       image: image,
       url: url,
+      ...(meta?.language ? { inLanguage: meta.language } : {}),
+      isAccessibleForFree: true,
       datePublished: meta.publishTime,
       dateModified: meta.modifiedTime || meta.publishTime,
       author: {
         '@type': 'Person',
-        name: author
+        name: author,
+        ...(siteUrl ? { url: siteUrl } : {})
       },
       publisher: {
         '@type': 'Organization',
@@ -378,11 +422,63 @@ export const generateStructuredData = (
         '@id': url
       },
       keywords: meta.tags?.join(', '),
-      articleSection: meta.category
+      articleSection: meta.category,
+      ...(Number.isFinite(wordCount) && wordCount > 0 ? { wordCount } : {}),
+      ...(Number.isFinite(readTime) && readTime > 0
+        ? { timeRequired: `PT${Math.max(1, Math.round(readTime))}M` }
+        : {})
     }
   }
 
   return baseData
+}
+
+/**
+ * 生成文章面包屑结构化数据（SEO 富摘要 + GEO 层级语义）
+ */
+export const generateBreadcrumbStructuredData = (
+  meta,
+  siteTitle,
+  articleUrl,
+  siteUrl
+) => {
+  const normalizedSiteUrl = normalizeSiteUrl(siteUrl)
+  const items = [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: siteTitle || 'Home',
+      item: normalizedSiteUrl
+    }
+  ]
+
+  const category = Array.isArray(meta?.category)
+    ? meta.category[0]
+    : meta?.category
+  if (category) {
+    items.push({
+      '@type': 'ListItem',
+      position: items.length + 1,
+      name: category,
+      item: createSiteUrl(
+        normalizedSiteUrl,
+        `category/${encodeURIComponent(category)}`
+      )
+    })
+  }
+
+  items.push({
+    '@type': 'ListItem',
+    position: items.length + 1,
+    name: meta?.title || articleUrl,
+    item: articleUrl
+  })
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items
+  }
 }
 
 const containsGoogleFontsUrl = fontUrl => {
@@ -506,6 +602,7 @@ const getSEOMeta = (props, router, locale) => {
         description: `${siteInfo?.description}`,
         image: `${siteInfo?.pageCover}`,
         slug: 'search',
+        robots: 'noindex, follow',
         type: 'website'
       }
     case '/search/[keyword]':
@@ -515,6 +612,7 @@ const getSEOMeta = (props, router, locale) => {
         description: TITLE,
         image: `${siteInfo?.pageCover}`,
         slug: 'search/' + (keyword || ''),
+        robots: 'noindex, follow',
         type: 'website'
       }
     case '/playbook/[slug]':
@@ -555,7 +653,8 @@ const getSEOMeta = (props, router, locale) => {
     case '/404':
       return {
         title: `${siteInfo?.title} | ${locale.NAV.PAGE_NOT_FOUND}`,
-        image: `${siteInfo?.pageCover}`
+        image: `${siteInfo?.pageCover}`,
+        robots: 'noindex, nofollow'
       }
     case '/tag':
       return {
@@ -589,6 +688,8 @@ const getSEOMeta = (props, router, locale) => {
         tags: post?.tags,
         publishDay: post?.publishDay,
         lastEditedDay: post?.lastEditedDay,
+        wordCount: post?.wordCount,
+        readTime: post?.readTime,
         publishTime:
           getIsoTime(post?.publishDate) || getIsoTime(post?.date?.start_date),
         modifiedTime: getIsoTime(post?.lastEditedTime || post?.lastEditedDate)

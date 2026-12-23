@@ -99,14 +99,25 @@ const LayoutBase = props => {
       return
     }
 
+    let resizeRafId = null
     const syncSideRightVisibility = () => {
       setShowSideRight(window.innerWidth >= 1280)
     }
+    const handleResize = () => {
+      if (resizeRafId !== null) return
+      resizeRafId = window.requestAnimationFrame(() => {
+        resizeRafId = null
+        syncSideRightVisibility()
+      })
+    }
 
     syncSideRightVisibility()
-    window.addEventListener('resize', syncSideRightVisibility)
+    window.addEventListener('resize', handleResize, { passive: true })
     return () => {
-      window.removeEventListener('resize', syncSideRightVisibility)
+      window.removeEventListener('resize', handleResize)
+      if (resizeRafId !== null) {
+        window.cancelAnimationFrame(resizeRafId)
+      }
     }
   }, [router.route])
 

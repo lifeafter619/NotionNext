@@ -1,6 +1,7 @@
 const THEMES = [
   'claude',
   'commerce',
+  'editorial',
   'endspace',
   'example',
   'fukasawa',
@@ -23,6 +24,7 @@ const THEMES = [
   'proxio',
   'simple',
   'starter',
+  'tangly',
   'thoughtlite',
   'typography',
   'xuhome'

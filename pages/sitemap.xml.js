@@ -56,7 +56,7 @@ function generateLocalesSitemap(link, allPages, locale) {
       }),
       lastmod: dateNow,
       changefreq: 'daily',
-      priority: '0.7'
+      priority: '1.0'
     },
     {
       loc: buildSitemapLoc({
@@ -66,7 +66,7 @@ function generateLocalesSitemap(link, allPages, locale) {
       }),
       lastmod: dateNow,
       changefreq: 'daily',
-      priority: '0.7'
+      priority: '0.6'
     },
     {
       loc: buildSitemapLoc({
@@ -75,28 +75,8 @@ function generateLocalesSitemap(link, allPages, locale) {
         slug: 'category'
       }),
       lastmod: dateNow,
-      changefreq: 'daily',
-      priority: '0.7'
-    },
-    {
-      loc: buildSitemapLoc({
-        baseUrl: normalizedLink,
-        locale: normalizedLocale,
-        slug: 'rss/feed.xml'
-      }),
-      lastmod: dateNow,
-      changefreq: 'daily',
-      priority: '0.7'
-    },
-    {
-      loc: buildSitemapLoc({
-        baseUrl: normalizedLink,
-        locale: normalizedLocale,
-        slug: 'search'
-      }),
-      lastmod: dateNow,
-      changefreq: 'daily',
-      priority: '0.7'
+      changefreq: 'weekly',
+      priority: '0.6'
     },
     {
       loc: buildSitemapLoc({
@@ -105,8 +85,8 @@ function generateLocalesSitemap(link, allPages, locale) {
         slug: 'tag'
       }),
       lastmod: dateNow,
-      changefreq: 'daily',
-      priority: '0.7'
+      changefreq: 'weekly',
+      priority: '0.6'
     }
   ].filter(field => Boolean(field?.loc))
 
@@ -127,9 +107,12 @@ function generateLocalesSitemap(link, allPages, locale) {
 
         return {
           loc,
-          lastmod: toSitemapDateString(post?.publishDay, dateNow),
-          changefreq: 'daily',
-          priority: '0.7'
+          lastmod: toSitemapDateString(
+            post?.lastEditedDay || post?.lastEditedDate || post?.publishDay,
+            dateNow
+          ),
+          changefreq: 'weekly',
+          priority: '0.8'
         }
       })
       ?.filter(Boolean) ?? []

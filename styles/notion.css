@@ -168,6 +168,17 @@
   flex-direction: column;
 }
 
+/* 长文章性能优化：跳过视口外重型内容块的布局与绘制，降低长文首屏与滚动卡顿 */
+#notion-article .notion-page-content-inner > .notion-code,
+#notion-article .notion-page-content-inner > .notion-asset-wrapper,
+#notion-article .notion-page-content-inner > .notion-callout,
+#notion-article .notion-page-content-inner > .notion-quote,
+#notion-article .notion-page-content-inner > .notion-table,
+#notion-article .notion-page-content-inner > .notion-collection {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
+}
+
 @media (min-width: 1300px) and (min-height: 300px) {
   .notion-page-content-has-aside {
     display: flex;

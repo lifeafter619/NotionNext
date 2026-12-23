@@ -134,9 +134,26 @@ const PrismMac = () => {
       // 先用本地 Prism 渲染，避免外部 autoloader 阻塞基础代码增强。
       renderCodeEnhancements()
 
+      const loadedLanguagesBefore = new Set(Object.keys(Prism?.languages || {}))
       loadExternalResource(prismjsAutoLoader, 'js')
         .then(() => {
-          renderCodeEnhancements()
+          if (isDisposed) return
+          if (window?.Prism?.plugins?.autoloader) {
+            window.Prism.plugins.autoloader.languages_path = prismjsPath
+          }
+          // 仅对之前尚未加载语法的未高亮代码块补做高亮，避免长文重复全量高亮卡死主线程
+          const articleEl = getNotionArticle()
+          const codeEls = articleEl
+            ? Array.from(articleEl.querySelectorAll('pre.notion-code code'))
+            : []
+          const needsAutoloaderPass = codeEls.some(codeEl => {
+            const match = (codeEl.className || '').match(/language-([\w-]+)/)
+            const lang = match?.[1]
+            return Boolean(lang && !loadedLanguagesBefore.has(lang))
+          })
+          if (needsAutoloaderPass) {
+            renderCodeEnhancements()
+          }
         })
         .catch(err => {
           console.warn('[PrismMac] prism autoloader load failed:', err)
@@ -596,11 +613,14 @@ const renderMermaid = (mermaidCDN, isDarkMode) => {
     return mermaidLoadPromise
   }
 
-  const processMermaid = async () => {
+  const processMermaid = async targetBlocks => {
     if (disposed || rendering) return
 
+    const candidateBlocks = Array.isArray(targetBlocks)
+      ? targetBlocks
+      : getMermaidBlocks()
     const pending = []
-    for (const block of getMermaidBlocks()) {
+    for (const block of candidateBlocks) {
       if (block.dataset.mermaidRendered || block.dataset.mermaidRendering) {
         continue
       }
@@ -658,7 +678,34 @@ const renderMermaid = (mermaidCDN, isDarkMode) => {
     }
   }
 
-  void processMermaid()
+  let mermaidIntersectionObserver = null
+  const initialMermaidBlocks = getMermaidBlocks()
+  if (
+    initialMermaidBlocks.length > 3 &&
+    typeof IntersectionObserver !== 'undefined'
+  ) {
+    // 长文包含大量 Mermaid 图时按视口按需渲染，避免首屏同时生成大量 SVG 卡死主线程
+    mermaidIntersectionObserver = new IntersectionObserver(
+      entries => {
+        const visibleBlocks = []
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            mermaidIntersectionObserver?.unobserve(entry.target)
+            visibleBlocks.push(entry.target)
+          }
+        }
+        if (visibleBlocks.length > 0) {
+          void processMermaid(visibleBlocks)
+        }
+      },
+      { rootMargin: '600px 0px' }
+    )
+    initialMermaidBlocks.forEach(block =>
+      mermaidIntersectionObserver.observe(block)
+    )
+  } else {
+    void processMermaid()
+  }
 
   // 观察后续变化（例如动态加载），但进行去抖动或限制范围
   const observer = new MutationObserver(mutationsList => {
@@ -690,6 +737,7 @@ const renderMermaid = (mermaidCDN, isDarkMode) => {
   return () => {
     disposed = true
     observer.disconnect()
+    mermaidIntersectionObserver?.disconnect()
     interactionCleanups.forEach(cleanup => cleanup())
     interactionCleanups.clear()
     resetGeneratedMermaid()
@@ -965,8 +1013,34 @@ const enableMermaidLinks = (svg, container) => {
   })
 }
 
+const SYNC_HIGHLIGHT_BLOCK_THRESHOLD = 6
+const HIGHLIGHT_FRAME_BUDGET_MS = 10
+const LINE_NUMBER_RESIZE_BATCH_SIZE = 8
+
+function decorateMacCodeBars(container, codeMacBar) {
+  if (!codeMacBar || !container) return
+  const codeToolBars = container.getElementsByClassName('code-toolbar')
+  if (!codeToolBars) return
+  Array.from(codeToolBars).forEach(item => {
+    try {
+      const existPreMac = item.getElementsByClassName('pre-mac')
+      if (existPreMac.length < 1) {
+        const preMac = document.createElement('div')
+        preMac.classList.add('pre-mac')
+        preMac.innerHTML = '<span></span><span></span><span></span>'
+        item.appendChild(preMac)
+      }
+    } catch (err) {
+      console.warn('[PrismMac] pre-mac failed:', err)
+    }
+  })
+}
+
 function renderPrismMac(codeLineNumbers, codeMacBar, prismThemeLoaded) {
   const container = getNotionArticle()
+  let cancelled = false
+  let idleTaskId = null
+  let idleTaskTimer = null
 
   // Add line numbers
   if (codeLineNumbers) {
@@ -979,39 +1053,107 @@ function renderPrismMac(codeLineNumbers, codeMacBar, prismThemeLoaded) {
     }
   }
 
-  // 仅对文章容器内的代码块做高亮，避免影响页面其它部分
-  try {
-    if (container && typeof Prism.highlightAllUnder === 'function') {
-      Prism.highlightAllUnder(container)
-    } else {
-      Prism.highlightAll()
-    }
-  } catch (err) {
-    console.warn('[PrismMac] prism highlight failed:', err)
-  }
+  // 仅对文章容器内的代码块做高亮；超长文章分片高亮，避免主线程长时间卡死
+  const highlightTargets =
+    container && typeof Prism.highlightElement === 'function'
+      ? Array.from(
+          container.querySelectorAll(
+            'pre.notion-code code[class*="language-"], pre.notion-code code'
+          )
+        )
+      : []
 
-  const codeToolBars = container?.getElementsByClassName('code-toolbar')
-  // Add pre-mac element for Mac Style UI
-  if (codeMacBar && codeToolBars) {
-    Array.from(codeToolBars).forEach(item => {
+  if (highlightTargets.length > SYNC_HIGHLIGHT_BLOCK_THRESHOLD) {
+    // 优先同步高亮前 6 个代码块（首屏及附近），其余分帧增量高亮
+    const initialBatch = highlightTargets.slice(
+      0,
+      SYNC_HIGHLIGHT_BLOCK_THRESHOLD
+    )
+    const remaining = highlightTargets.slice(SYNC_HIGHLIGHT_BLOCK_THRESHOLD)
+
+    for (const codeEl of initialBatch) {
       try {
-        const existPreMac = item.getElementsByClassName('pre-mac')
-        if (existPreMac.length < 1) {
-          const preMac = document.createElement('div')
-          preMac.classList.add('pre-mac')
-          preMac.innerHTML = '<span></span><span></span><span></span>'
-          item.appendChild(preMac)
-        }
+        Prism.highlightElement(codeEl)
       } catch (err) {
-        console.warn('[PrismMac] pre-mac failed:', err)
+        console.warn('[PrismMac] prism highlight failed:', err)
       }
-    })
+    }
+    decorateMacCodeBars(container, codeMacBar)
+
+    let cursor = 0
+    const processChunk = deadline => {
+      idleTaskId = null
+      idleTaskTimer = null
+      if (cancelled || !container?.isConnected) return
+
+      const startTime =
+        typeof performance !== 'undefined' ? performance.now() : Date.now()
+      while (cursor < remaining.length) {
+        const codeEl = remaining[cursor++]
+        if (codeEl?.isConnected) {
+          try {
+            Prism.highlightElement(codeEl)
+          } catch (err) {
+            console.warn('[PrismMac] prism highlight failed:', err)
+          }
+        }
+        const elapsed =
+          (typeof performance !== 'undefined'
+            ? performance.now()
+            : Date.now()) - startTime
+        if (
+          elapsed >= HIGHLIGHT_FRAME_BUDGET_MS ||
+          (deadline &&
+            typeof deadline.timeRemaining === 'function' &&
+            deadline.timeRemaining() < 2)
+        ) {
+          break
+        }
+      }
+
+      decorateMacCodeBars(container, codeMacBar)
+
+      if (cursor < remaining.length && !cancelled) {
+        scheduleNextChunk()
+      }
+    }
+
+    const scheduleNextChunk = () => {
+      if (typeof window !== 'undefined' && window.requestIdleCallback) {
+        idleTaskId = window.requestIdleCallback(processChunk, { timeout: 250 })
+      } else {
+        idleTaskTimer = setTimeout(() => processChunk(), 16)
+      }
+    }
+
+    scheduleNextChunk()
+  } else {
+    try {
+      if (container && typeof Prism.highlightAllUnder === 'function') {
+        Prism.highlightAllUnder(container)
+      } else {
+        Prism.highlightAll()
+      }
+    } catch (err) {
+      console.warn('[PrismMac] prism highlight failed:', err)
+    }
+    decorateMacCodeBars(container, codeMacBar)
   }
 
-  if (codeLineNumbers) {
-    return setupLineNumberAlignment(prismThemeLoaded)
+  const stopLineNumbers = codeLineNumbers
+    ? setupLineNumberAlignment(prismThemeLoaded)
+    : () => {}
+
+  return () => {
+    cancelled = true
+    if (idleTaskId !== null && typeof window !== 'undefined') {
+      window.cancelIdleCallback?.(idleTaskId)
+    }
+    if (idleTaskTimer !== null) {
+      clearTimeout(idleTaskTimer)
+    }
+    stopLineNumbers()
   }
-  return () => {}
 }
 
 /**
@@ -1050,18 +1192,47 @@ const setupLineNumberAlignment = prismThemeLoaded => {
 
   let disposed = false
   let rafId = null
+  let batchRafId = null
 
   const resizeAll = () => {
     rafId = null
+    if (batchRafId) {
+      cancelAnimationFrame(batchRafId)
+      batchRafId = null
+    }
     if (disposed || !article.isConnected) return
-    const preCodes = article.querySelectorAll('pre.line-numbers')
-    for (const preCode of preCodes) {
-      try {
-        lineNumbersPlugin.resize(preCode)
-      } catch (e) {
-        /* ignore */
+    const preCodes = Array.from(article.querySelectorAll('pre.line-numbers'))
+    if (preCodes.length <= LINE_NUMBER_RESIZE_BATCH_SIZE) {
+      for (const preCode of preCodes) {
+        try {
+          lineNumbersPlugin.resize(preCode)
+        } catch (e) {
+          /* ignore */
+        }
+      }
+      return
+    }
+
+    // 长文章分帧校准行号，避免一次性全量强制回流卡死主线程
+    let cursor = 0
+    const runBatch = () => {
+      batchRafId = null
+      if (disposed || !article.isConnected) return
+      const end = Math.min(cursor + LINE_NUMBER_RESIZE_BATCH_SIZE, preCodes.length)
+      for (; cursor < end; cursor++) {
+        const preCode = preCodes[cursor]
+        if (!preCode?.isConnected) continue
+        try {
+          lineNumbersPlugin.resize(preCode)
+        } catch (e) {
+          /* ignore */
+        }
+      }
+      if (cursor < preCodes.length && !disposed) {
+        batchRafId = requestAnimationFrame(runBatch)
       }
     }
+    runBatch()
   }
 
   const schedule = () => {
@@ -1137,6 +1308,9 @@ const setupLineNumberAlignment = prismThemeLoaded => {
     disposed = true
     if (rafId) {
       cancelAnimationFrame(rafId)
+    }
+    if (batchRafId) {
+      cancelAnimationFrame(batchRafId)
     }
     lineNumberSchedulers.delete(schedule)
     if (resizeObserver) {
