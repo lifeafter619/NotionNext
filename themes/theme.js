@@ -155,10 +155,16 @@ export const normalizeAppearanceMode = (
 }
 
 const applyResolvedDarkMode = (isDarkMode, updateDarkMode) => {
-  updateDarkMode(Boolean(isDarkMode))
+  const resolved = Boolean(isDarkMode)
+  updateDarkMode(resolved)
   const htmlElement = document.documentElement
-  htmlElement.classList.remove('dark', 'light')
-  htmlElement.classList.add(isDarkMode ? 'dark' : 'light')
+  if (htmlElement) {
+    const mode = resolved ? 'dark' : 'light'
+    htmlElement.classList.remove('dark', 'light')
+    htmlElement.classList.add(mode)
+    htmlElement.style.colorScheme = mode
+  }
+  return resolved
 }
 
 export const applyAppearanceMode = (appearanceMode, updateDarkMode) => {
@@ -189,9 +195,12 @@ export const initDarkMode = (
     appearanceMode = normalizeAppearanceMode(queryMode, appearanceMode)
   }
 
-  applyAppearanceMode(appearanceMode, updateDarkMode)
+  const isDarkMode =
+    appearanceMode === APPEARANCE_MODE.DARK ||
+    (appearanceMode === APPEARANCE_MODE.SYSTEM && isPreferDark())
+  applyResolvedDarkMode(isDarkMode, updateDarkMode)
   updateAppearanceMode?.(appearanceMode)
-  return appearanceMode
+  return isDarkMode
 }
 
 /**

@@ -91,3 +91,12 @@ __pycache__/
 
 # Local Cloudflare Worker route configuration
 /cloudflare/notion-image-proxy/wrangler.toml
+
+# Tangly Copilot local secrets, backups, large vector index, and execution evidence
+public/copilot-index.json
+.env.copilot.local
+.backup/
+results/
+dist-products/
+.wrangler/
+*.secret

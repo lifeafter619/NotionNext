@@ -89,15 +89,27 @@ export default function AlgoliaSearchModal({ cRef }) {
   const requestIdRef = useRef(0)
   const isComposingRef = useRef(false)
   const router = useRouter()
+  const { NOTION_CONFIG } = useGlobal() || {}
+  const copilotRaw = siteConfig('COPILOT_ENABLE', false, NOTION_CONFIG)
+  const isCopilotEnabled =
+    copilotRaw === true ||
+    copilotRaw === 'true' ||
+    copilotRaw === 'Yes' ||
+    copilotRaw === 1
 
   /**
    * 快捷键设置
    */
-  useHotkeys('ctrl+k', e => {
-    if (!algoliaEnabled || restoringFocusRef.current) return
-    e.preventDefault()
-    setIsModalOpen(true)
-  })
+  // 开启 Tangly Copilot 时将 Ctrl+K 让给 Copilot，顶栏搜索按钮与 openSearch() 仍正常打开 Algolia 搜索弹窗
+  useHotkeys(
+    'ctrl+k',
+    e => {
+      if (!algoliaEnabled || restoringFocusRef.current) return
+      e.preventDefault()
+      setIsModalOpen(true)
+    },
+    { enabled: algoliaEnabled && !isCopilotEnabled }
+  )
   // 修改快捷键的使用逻辑
   useHotkeys(
     'down',
@@ -488,7 +500,7 @@ export default function AlgoliaSearchModal({ cRef }) {
       aria-hidden={!isModalOpen}
       className={`${
         isModalOpen ? 'opacity-100' : 'invisible opacity-0 pointer-events-none'
-      } z-30 fixed h-screen w-screen left-0 top-0 sm:mt-[5vh] flex items-start justify-center mt-0`}>
+      } fixed inset-0 z-[80] flex items-start justify-center px-3 sm:px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:pt-[5vh] pb-[max(1rem,env(safe-area-inset-bottom))]`}>
       {/* 模态框 - 关闭时立即从可访问树移除，避免屏幕阅读器/Tab 停留在已关闭的弹层 */}
       {isModalOpen && (
       <div
@@ -499,7 +511,7 @@ export default function AlgoliaSearchModal({ cRef }) {
         tabIndex={-1}
         className={`${
           isModalOpen ? 'opacity-100' : 'invisible opacity-0 translate-y-10'
-        } max-h-[90vh] flex flex-col justify-between w-full min-h-[10rem] h-full md:h-fit max-w-2xl dark:bg-hexo-black-gray dark:border-gray-800 bg-white p-5 rounded-xl z-50 shadow-lg border hover:border-blue-600 duration-300 transition-all`}>
+        } relative z-10 max-h-full sm:max-h-[min(90vh,100%)] flex flex-col justify-between w-full min-h-[10rem] h-auto max-w-2xl dark:bg-hexo-black-gray dark:border-gray-800 bg-white p-4 sm:p-5 rounded-xl shadow-2xl border hover:border-blue-600 duration-300 transition-all overflow-hidden`}>
         {/* 头部 */}
         <div className='flex justify-between items-center mb-3'>
           <div
@@ -525,7 +537,7 @@ export default function AlgoliaSearchModal({ cRef }) {
             <button
               type='button'
               aria-label='关闭搜索'
-              className='text-gray-600 fa-solid fa-xmark p-2 cursor-pointer hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-all'
+              className='text-gray-600 dark:text-gray-300 fa-solid fa-xmark p-2 cursor-pointer hover:text-blue-600 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-all'
               onClick={closeModal}
             />
           </div>
@@ -612,7 +624,6 @@ export default function AlgoliaSearchModal({ cRef }) {
             </div>
           </div>
         )}
-
         {/* 热门标签 - 仅在无搜索结果时显示 */}
         {!keyword && (
           <div className='mt-4'>
@@ -655,7 +666,7 @@ export default function AlgoliaSearchModal({ cRef }) {
         <ul
           id='algolia-search-results'
           role='listbox'
-          className='flex-1 overflow-auto mt-3 space-y-2'>
+          className='min-h-0 flex-1 overflow-y-auto mt-3 space-y-2'>
           {searchResults.map((result, index) => (
             <li
               id={`algolia-result-${index}`}
@@ -742,9 +753,8 @@ export default function AlgoliaSearchModal({ cRef }) {
 
         {/* 分页 */}
         <Pagination totalPage={totalPage} page={page} switchPage={switchPage} />
-
         {/* 底部信息 */}
-        <div className='flex items-center justify-between mt-3 pt-3 border-t dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400'>
+        <div className='flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t dark:border-gray-700 text-xs text-gray-500 dark:text-gray-400'>
           {totalHit === 0 ? (
             <div className='flex items-center gap-3'>
               {ShortCutActions.map((action, index) => (
@@ -778,7 +788,7 @@ export default function AlgoliaSearchModal({ cRef }) {
       {/* 遮罩 */}
       <div
         onClick={closeModal}
-        className='z-30 fixed top-0 left-0 w-full h-full flex items-center justify-center glassmorphism'
+        className='fixed inset-0 z-0 glassmorphism'
       />
     </div>
   )

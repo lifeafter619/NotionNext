@@ -1,4 +1,5 @@
 import BLOG from '@/blog.config'
+import { resolvePwaThemeColors } from '@/lib/pwa'
 import Document, { Head, Html, Main, NextScript } from 'next/document'
 
 const normalizeResourceList = value => {
@@ -16,39 +17,69 @@ const getUrlOrigin = value => {
   }
 }
 
+const initialChromeColors = resolvePwaThemeColors({
+  themeId: BLOG.THEME,
+  notionConfig: BLOG,
+  fallbackLight: '#ffffff',
+  fallbackDark: BLOG.BACKGROUND_DARK || '#000000'
+})
+
 // 预先设置深色模式的脚本内容
 export const darkModeScript = `
 (function() {
-  let savedMode = null
+  var savedMode = null
   try {
     savedMode = localStorage.getItem('darkMode')
-  } catch (err) {}
+  } catch (e) {}
 
-  const prefersDark =
+  var prefersDark =
     window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
 
-  const normalizeMode = function(value) {
+  var normalizeMode = function(value) {
     if (value === true || value === 'true' || value === 'dark') return 'dark'
     if (value === false || value === 'false' || value === 'light') return 'light'
     if (value === 'auto' || value === 'system') return 'system'
     return null
   }
 
-  const queryMode = normalizeMode(
+  var queryMode = normalizeMode(
     new URLSearchParams(window.location.search).get('mode')
   )
-  const defaultAppearance = normalizeMode(${JSON.stringify(
+  var defaultAppearance = normalizeMode(${JSON.stringify(
     BLOG.APPEARANCE || 'system'
   )}) || 'system'
-  const appearanceMode =
+  var appearanceMode =
     queryMode || normalizeMode(savedMode) || defaultAppearance
-  const shouldBeDark =
+  var shouldBeDark =
     appearanceMode === 'dark' ||
     (appearanceMode === 'system' && prefersDark)
 
-  // 立即设置 html 元素的类
-  document.documentElement.classList.remove('dark', 'light')
-  document.documentElement.classList.add(shouldBeDark ? 'dark' : 'light')
+  var mode = shouldBeDark ? 'dark' : 'light'
+  var bgColor = shouldBeDark ? '${initialChromeColors.dark}' : '${initialChromeColors.light}'
+  var root = document.documentElement
+
+  // 立即设置 html 元素的类与色板，防止首屏白闪
+  root.classList.remove('dark', 'light')
+  root.classList.add(mode)
+  root.style.colorScheme = mode
+  root.style.backgroundColor = bgColor
+
+  var syncHeadMeta = function(name, content) {
+    if (!document.head) return
+    var meta = document.head.querySelector('meta[name="' + name + '"]')
+    if (!meta) {
+      meta = document.createElement('meta')
+      meta.setAttribute('name', name)
+      document.head.appendChild(meta)
+    }
+    if (meta.hasAttribute('media')) {
+      meta.removeAttribute('media')
+    }
+    meta.setAttribute('content', content)
+  }
+
+  syncHeadMeta('theme-color', bgColor)
+  syncHeadMeta('color-scheme', mode)
 })()
 `
 

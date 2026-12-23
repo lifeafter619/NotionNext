@@ -69,6 +69,10 @@ export async function getStaticProps({ params: { category, page }, locale }) {
 }
 
 export async function getStaticPaths() {
+  const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+  if (siteMode === 'seo' || siteMode === 'starter') {
+    return { paths: [], fallback: false }
+  }
   const from = 'category-paths'
   const { categoryOptions, allPages, NOTION_CONFIG } = await fetchGlobalAllData(
     {

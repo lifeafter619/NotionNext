@@ -13,6 +13,7 @@ import { ImageViewerProvider } from '@/lib/ImageViewerContext'
 import { getBaseLayoutByTheme } from '@/themes/theme'
 import { useRouter } from 'next/router'
 import { useCallback, useEffect, useMemo } from 'react'
+import TanglyMatrixBar from '@/components/TanglyMatrixBar'
 import { getQueryParam } from '../lib/utils'
 import ErrorHandler from '@/lib/utils/errorHandler'
 
@@ -81,9 +82,16 @@ const MyApp = ({ Component, pageProps }) => {
   useAdjustStyle()
 
   const route = useRouter()
-  const queryTheme = BLOG.THEME_LOCKED
+  const rawQueryTheme = BLOG.THEME_LOCKED
     ? null
     : getQueryParam(route.asPath, 'theme')
+  const themeSwitchCfg =
+    pageProps?.NOTION_CONFIG?.THEME_SWITCH ?? BLOG.THEME_SWITCH ?? false
+  const allowThemeQuery =
+    !BLOG.THEME_LOCKED &&
+    (themeSwitchCfg === true || themeSwitchCfg === 'true') &&
+    !process.env.NEXT_PUBLIC_SITE_MODE
+  const queryTheme = allowThemeQuery ? rawQueryTheme : null
   const notionTheme = pageProps?.NOTION_CONFIG?.THEME
   const configTheme = BLOG.THEME
   const theme = useMemo(() => {
@@ -123,14 +131,33 @@ const MyApp = ({ Component, pageProps }) => {
   )
 
   const enableClerk = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+  const showMatrixBar =
+    process.env.NEXT_PUBLIC_TANGLY_MATRIX_BAR === 'true' ||
+    ['blog', 'seo', 'starter'].includes(process.env.NEXT_PUBLIC_SITE_MODE) ||
+    pageProps?.NOTION_CONFIG?.TANGLY_MATRIX_BAR === true ||
+    pageProps?.NOTION_CONFIG?.TANGLY_MATRIX_BAR === 'true'
+  const isCustomCommercialShell =
+    ['seo', 'starter'].includes(process.env.NEXT_PUBLIC_SITE_MODE) &&
+    (route.route === '/' ||
+      route.route?.startsWith('/playbook') ||
+      route.route?.startsWith('/orders'))
+  const shouldWrapClerk = Boolean(enableClerk && !isCustomCommercialShell)
+
   const content = (
     <AppErrorBoundary>
-      <GlobalContextProvider {...pageProps}>
+      <GlobalContextProvider {...pageProps} clerkEnabled={shouldWrapClerk}>
         <ImageViewerProvider>
-          <GLayout {...pageProps}>
-            <SEO {...pageProps} />
-            <Component {...pageProps} />
-          </GLayout>
+          {isCustomCommercialShell ? (
+            <>
+              <SEO {...pageProps} />
+              <Component {...pageProps} />
+            </>
+          ) : (
+            <GLayout {...pageProps}>
+              <SEO {...pageProps} />
+              <Component {...pageProps} />
+            </GLayout>
+          )}
           <PWAInstaller NOTION_CONFIG={pageProps?.NOTION_CONFIG} />
           <ExternalPlugins {...pageProps} />
         </ImageViewerProvider>
@@ -139,7 +166,8 @@ const MyApp = ({ Component, pageProps }) => {
   )
   return (
     <>
-      {enableClerk ? (
+      {showMatrixBar && !isCustomCommercialShell && <TanglyMatrixBar />}
+      {shouldWrapClerk ? (
         <ClerkProvider>{content}</ClerkProvider>
       ) : (
         content

@@ -183,6 +183,25 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
     }
   }, [contentId, post])
 
+  useEffect(() => {
+    if (!isBrowser) return
+    const root = document.getElementById(contentId)
+    if (!root) return
+    const fallbackTitle = post?.title
+      ? `${post.title} 配图`
+      : `${siteConfig('TITLE') || '文章'} 配图`
+    const imgs = root.querySelectorAll('img')
+    imgs.forEach((img, idx) => {
+      const currentAlt = (img.getAttribute('alt') || '').trim()
+      if (
+        !currentAlt ||
+        currentAlt === 'notion image' ||
+        currentAlt === 'Lazy loaded image'
+      ) {
+        img.setAttribute('alt', `${fallbackTitle} #${idx + 1}`)
+      }
+    })
+  }, [contentId, post?.title, post?.id])
   // 页面文章发生变化时会执行的勾子
   useEffect(() => {
     let cleanupGalleryImg = () => {}

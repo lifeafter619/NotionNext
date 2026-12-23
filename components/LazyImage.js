@@ -51,6 +51,11 @@ export default function LazyImage({
   fetchPriority,
   referrerPolicy = 'no-referrer'
 }) {
+  const defaultSiteTitle = siteConfig('TITLE') || siteConfig('AUTHOR') || 'Tangly'
+  const resolvedAlt =
+    alt && alt !== 'notion image' && alt !== 'Lazy loaded image'
+      ? alt
+      : title || `${defaultSiteTitle} 配图`
   const maxWidth = siteConfig('IMAGE_COMPRESS_WIDTH')
   const targetImageWidth = getImageTargetWidth(width, maxWidth)
   const defaultPlaceholderSrc = siteConfig('IMG_LAZY_LOAD_PLACEHOLDER')
