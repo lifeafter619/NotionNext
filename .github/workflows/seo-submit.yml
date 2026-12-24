@@ -5,6 +5,9 @@ name: Submit SEO URLs
 on:
   # Vercel 的 GitHub 集成会在每次部署后推送 deployment_status 事件
   deployment_status:
+  # 每日定时轮转分批提交（适配 Bing 每日配额限制）
+  schedule:
+    - cron: '0 2 * * *'
   workflow_dispatch:
     inputs:
       site_url:
@@ -30,6 +33,7 @@ jobs:
     name: Submit SEO URLs
     if: >-
       github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
       (github.event.deployment_status.state == 'success' &&
        contains(fromJSON('["Production", "production"]'), github.event.deployment.environment))
     runs-on: ubuntu-latest

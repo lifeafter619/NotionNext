@@ -4,6 +4,8 @@ import {
   normalizeSiteUrl,
   parseSitemapXml,
   selectUrlsForSubmission,
+  selectRotatingBatch,
+  parseBingRemainingQuota,
   submitToBing,
   submitToIndexNow,
   submitToBaidu
@@ -45,10 +47,40 @@ test('selectUrlsForSubmission deduplicates and prioritizes newest lastmod', () =
   assert.deepEqual(urls, ['https://619.pp.ua/new', 'https://619.pp.ua/mid'])
 })
 
+test('selectRotatingBatch rotates URLs across consecutive UTC days', () => {
+  const urls = ['u0', 'u1', 'u2', 'u3', 'u4']
+  const day0 = 0
+  const day1 = 86400000
+  const day2 = 2 * 86400000
+
+  assert.deepEqual(selectRotatingBatch(urls, 2, day0), ['u0', 'u1'])
+  assert.deepEqual(selectRotatingBatch(urls, 2, day1), ['u2', 'u3'])
+  assert.deepEqual(selectRotatingBatch(urls, 2, day2), ['u4', 'u0'])
+  assert.deepEqual(selectRotatingBatch(urls, 10, day0), urls)
+})
+
+test('parseBingRemainingQuota parses both quota API JSON and ErrorCode 8 message', () => {
+  assert.equal(
+    parseBingRemainingQuota('{"d":{"DailyQuota":10,"MonthlyQuota":100}}'),
+    10
+  )
+  assert.equal(
+    parseBingRemainingQuota('{"d":{"DailyQuota":10,"MonthlyQuota":3}}'),
+    3
+  )
+  assert.equal(
+    parseBingRemainingQuota(
+      '{"ErrorCode":8,"Message":"ERROR!!! Quota remaining for today: 7, Submitted: 53"}'
+    ),
+    7
+  )
+  assert.equal(parseBingRemainingQuota('{"d":null}'), null)
+})
+
 test('submitToBing posts expected JSON payload to Bing URL Submission API', async () => {
-  let captured = null
+  const calls = []
   const mockFetcher = async (url, options) => {
-    captured = { url, options }
+    calls.push({ url, options })
     return { res: { ok: true, status: 200 }, text: '{"d":null}' }
   }
 
@@ -60,11 +92,98 @@ test('submitToBing posts expected JSON payload to Bing URL Submission API', asyn
   })
 
   assert.equal(result.ok, true)
-  assert.match(captured.url, /SubmitUrlbatch\?apikey=test-bing-key/)
-  assert.deepEqual(JSON.parse(captured.options.body), {
+  const submitCall = calls.find(c => /SubmitUrlbatch/.test(c.url))
+  assert.ok(submitCall)
+  assert.match(submitCall.url, /SubmitUrlbatch\?apikey=test-bing-key/)
+  assert.deepEqual(JSON.parse(submitCall.options.body), {
     siteUrl: 'https://619.pp.ua/',
     urlList: ['https://619.pp.ua', 'https://619.pp.ua/article/a']
   })
+})
+
+test('submitToBing trims batch to remaining quota from GetUrlSubmissionQuota', async () => {
+  const calls = []
+  const mockFetcher = async (url, options) => {
+    calls.push({ url, options })
+    if (/GetUrlSubmissionQuota/.test(url)) {
+      return {
+        res: { ok: true, status: 200 },
+        text: '{"d":{"DailyQuota":2,"MonthlyQuota":100}}'
+      }
+    }
+    return { res: { ok: true, status: 200 }, text: '{"d":null}' }
+  }
+
+  const result = await submitToBing({
+    siteUrl: 'https://619.pp.ua',
+    urls: ['https://619.pp.ua/a', 'https://619.pp.ua/b', 'https://619.pp.ua/c'],
+    apiKey: 'test-bing-key',
+    fetcher: mockFetcher,
+    nowMs: 0
+  })
+
+  assert.equal(result.ok, true)
+  const submitCall = calls.find(c => /SubmitUrlbatch/.test(c.url))
+  assert.deepEqual(JSON.parse(submitCall.options.body).urlList, [
+    'https://619.pp.ua/a',
+    'https://619.pp.ua/b'
+  ])
+})
+
+test('submitToBing skips cleanly when daily quota is 0', async () => {
+  const calls = []
+  const mockFetcher = async (url, options) => {
+    calls.push({ url, options })
+    return {
+      res: { ok: true, status: 200 },
+      text: '{"d":{"DailyQuota":0,"MonthlyQuota":100}}'
+    }
+  }
+
+  const result = await submitToBing({
+    siteUrl: 'https://619.pp.ua',
+    urls: ['https://619.pp.ua/a'],
+    apiKey: 'test-bing-key',
+    fetcher: mockFetcher
+  })
+
+  assert.equal(result.ok, true)
+  assert.match(result.detail, /quota remaining: 0/)
+  assert.equal(calls.length, 1)
+})
+
+test('submitToBing retries with smaller batch when SubmitUrlbatch reports remaining quota', async () => {
+  const calls = []
+  const mockFetcher = async (url, options) => {
+    calls.push({ url, options })
+    if (/GetUrlSubmissionQuota/.test(url)) {
+      return { res: { ok: false, status: 500 }, text: 'error' }
+    }
+    const payload = JSON.parse(options.body)
+    if (payload.urlList.length > 2) {
+      return {
+        res: { ok: false, status: 400 },
+        text: '{"ErrorCode":8,"Message":"ERROR!!! Quota remaining for today: 2, Submitted: 3"}'
+      }
+    }
+    return { res: { ok: true, status: 200 }, text: '{"d":null}' }
+  }
+
+  const result = await submitToBing({
+    siteUrl: 'https://619.pp.ua',
+    urls: ['https://619.pp.ua/a', 'https://619.pp.ua/b', 'https://619.pp.ua/c'],
+    apiKey: 'test-bing-key',
+    fetcher: mockFetcher,
+    nowMs: 0
+  })
+
+  assert.equal(result.ok, true)
+  const submitCalls = calls.filter(c => /SubmitUrlbatch/.test(c.url))
+  assert.equal(submitCalls.length, 2)
+  assert.deepEqual(JSON.parse(submitCalls[1].options.body).urlList, [
+    'https://619.pp.ua/a',
+    'https://619.pp.ua/b'
+  ])
 })
 
 test('submitToIndexNow verifies key file before submitting URLs', async () => {

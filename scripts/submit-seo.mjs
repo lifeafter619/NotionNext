@@ -139,21 +139,109 @@ export async function collectSitemapEntries(siteUrl, fetcher = fetchWithTimeout)
   return entries
 }
 
-export async function submitToBing({ siteUrl, urls, apiKey, fetcher = fetchWithTimeout }) {
-  const endpoint = `https://ssl.bing.com/webmaster/api.svc/json/SubmitUrlbatch?apikey=${encodeURIComponent(apiKey)}`
-  const { res, text } = await fetcher(endpoint, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json; charset=utf-8' },
-    body: JSON.stringify({
-      siteUrl: `${normalizeSiteUrl(siteUrl)}/`,
-      urlList: urls
+export function selectRotatingBatch(urls, batchSize, nowMs = Date.now()) {
+  if (!Array.isArray(urls) || urls.length === 0 || batchSize <= 0) return []
+  if (batchSize >= urls.length) return [...urls]
+
+  const dayIndex = Math.floor(nowMs / 86400000)
+  const start = (dayIndex * batchSize) % urls.length
+  const batch = []
+  for (let i = 0; i < batchSize; i++) {
+    batch.push(urls[(start + i) % urls.length])
+  }
+  return batch
+}
+
+export function parseBingRemainingQuota(text) {
+  try {
+    const parsed = JSON.parse(text)
+    const d = parsed?.d
+    if (d && typeof d === 'object') {
+      const candidates = [d.DailyQuota, d.MonthlyQuota].filter(
+        v => typeof v === 'number' && Number.isFinite(v) && v >= 0
+      )
+      if (candidates.length > 0) return Math.min(...candidates)
+    }
+  } catch {
+    // Ignore non-JSON bodies
+  }
+
+  const match = String(text || '').match(
+    /Quota remaining for today:\s*(\d+)/i
+  )
+  if (match) return Number.parseInt(match[1], 10)
+  return null
+}
+
+export async function submitToBing({
+  siteUrl,
+  urls,
+  apiKey,
+  fetcher = fetchWithTimeout,
+  nowMs = Date.now()
+}) {
+  const normalizedSite = `${normalizeSiteUrl(siteUrl)}/`
+  const quotaEndpoint = `https://ssl.bing.com/webmaster/api.svc/json/GetUrlSubmissionQuota?siteUrl=${encodeURIComponent(normalizedSite)}&apikey=${encodeURIComponent(apiKey)}`
+  const submitEndpoint = `https://ssl.bing.com/webmaster/api.svc/json/SubmitUrlbatch?apikey=${encodeURIComponent(apiKey)}`
+
+  let targetUrls = [...urls]
+  let quotaNote = ''
+
+  try {
+    const quotaResp = await fetcher(quotaEndpoint, { method: 'GET' })
+    if (quotaResp.res.ok) {
+      const remaining = parseBingRemainingQuota(quotaResp.text)
+      if (remaining === 0) {
+        return {
+          channel: 'bing',
+          ok: true,
+          status: 200,
+          detail: 'skipped (quota remaining: 0)'
+        }
+      }
+      if (typeof remaining === 'number' && remaining < targetUrls.length) {
+        targetUrls = selectRotatingBatch(targetUrls, remaining, nowMs)
+        quotaNote = ` [batch ${targetUrls.length}/${urls.length}, quota=${remaining}]`
+      }
+    }
+  } catch {
+    // Proceed directly to SubmitUrlbatch if quota pre-check fails
+  }
+
+  const postBatch = async batch =>
+    fetcher(submitEndpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({
+        siteUrl: normalizedSite,
+        urlList: batch
+      })
     })
-  })
+
+  let { res, text } = await postBatch(targetUrls)
+
+  if (!res.ok && res.status === 400) {
+    const remaining = parseBingRemainingQuota(text)
+    if (remaining === 0) {
+      return {
+        channel: 'bing',
+        ok: true,
+        status: 200,
+        detail: 'skipped (quota remaining: 0)'
+      }
+    }
+    if (typeof remaining === 'number' && remaining < targetUrls.length) {
+      targetUrls = selectRotatingBatch(urls, remaining, nowMs)
+      quotaNote = ` [batch ${targetUrls.length}/${urls.length}, quota=${remaining}]`
+      ;({ res, text } = await postBatch(targetUrls))
+    }
+  }
+
   return {
     channel: 'bing',
     ok: res.ok,
     status: res.status,
-    detail: text.slice(0, 300)
+    detail: `${text.slice(0, 300)}${quotaNote}`.trim()
   }
 }
 
