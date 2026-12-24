@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       site_url:
-        description: 目标站点地址（留空则使用 secrets.URL 或默认 https://619.pp.ua）
+        description: 目标站点地址（留空则使用 vars.SEO_SITE_URL / vars.WARMUP_SITE_URL 或默认 https://619.pp.ua）
         required: false
         default: ''
       limit:
@@ -42,7 +42,7 @@ jobs:
       # 脚本零依赖，无需 yarn install
       - run: node scripts/submit-seo.mjs
         env:
-          SITE_URL: ${{ inputs.site_url || secrets.URL || vars.WARMUP_SITE_URL || 'https://619.pp.ua' }}
+          SITE_URL: ${{ inputs.site_url || vars.SEO_SITE_URL || vars.WARMUP_SITE_URL || 'https://619.pp.ua' }}
           BING_API_KEY: ${{ secrets.BING_API_KEY }}
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
           BAIDU_PUSH_TOKEN: ${{ secrets.BAIDU_PUSH_TOKEN }}
