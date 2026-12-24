@@ -1,5 +1,6 @@
 // pages/sitemap.xml.js
 import BLOG from '@/blog.config'
+import playbookData from '@/data/seo-playbook-12.json'
 import { siteConfig } from '@/lib/config'
 import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
 import {
@@ -13,24 +14,57 @@ import { getServerSideSitemap } from 'next-sitemap'
 
 export const getServerSideProps = async ctx => {
   let fields = []
-  const siteIds = BLOG.NOTION_PAGE_ID.split(',')
+  const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+  const siteIds = String(BLOG.NOTION_PAGE_ID || '')
+    .split(',')
+    .filter(Boolean)
+  const firstSiteId = siteIds[0]
+  const isCommercialMode = siteMode === 'seo' || siteMode === 'starter'
+  const firstSiteData = firstSiteId && !isCommercialMode
+    ? await fetchGlobalAllData({
+        pageId: extractLangId(firstSiteId),
+        from: 'sitemap.xml'
+      })
+    : null
+  const firstLink = resolveSitemapLink(firstSiteData, siteMode)
+  const dateNow = toSitemapDateString(new Date())
 
-  for (let index = 0; index < siteIds.length; index++) {
-    const siteId = siteIds[index]
-    const id = extractLangId(siteId)
-    const locale = extractLangPrefix(siteId)
-    // 第一个id站点默认语言
-    const siteData = await fetchGlobalAllData({
-      pageId: id,
-      from: 'sitemap.xml'
-    })
-    const link = siteConfig(
-      'LINK',
-      siteData?.siteInfo?.link,
-      siteData.NOTION_CONFIG
-    )
-    const localeFields = generateLocalesSitemap(link, siteData.allPages, locale)
-    fields = fields.concat(localeFields)
+  if (siteMode === 'seo' || siteMode === 'starter') {
+    fields = buildCommercialSitemapFields(siteMode, firstLink, dateNow)
+  } else {
+    if (!siteIds.length && firstLink) {
+      fields.push({
+        loc: buildSitemapLoc({ baseUrl: firstLink }),
+        lastmod: dateNow,
+        changefreq: 'daily',
+        priority: '1.0'
+      })
+    }
+
+    for (let index = 0; index < siteIds.length; index++) {
+      const siteId = siteIds[index]
+      const locale = extractLangPrefix(siteId)
+      // 第一个id站点默认语言
+      const siteData =
+        index === 0
+          ? firstSiteData
+          : await fetchGlobalAllData({
+              pageId: extractLangId(siteId),
+              from: 'sitemap.xml'
+            })
+      fields = fields.concat(
+        generateLocalesSitemap(
+          resolveSitemapLink(siteData, siteMode),
+          siteData?.allPages,
+          locale
+        )
+      )
+    }
+
+    // The default site mode also builds these static lesson routes.
+    if (!siteMode) {
+      fields = fields.concat(buildPlaybookSitemapFields(firstLink, dateNow))
+    }
   }
 
   fields = getUniqueFields(fields)
@@ -38,9 +72,44 @@ export const getServerSideProps = async ctx => {
   // 缓存
   ctx.res.setHeader(
     'Cache-Control',
-    'public, max-age=3600, stale-while-revalidate=59'
+    'public, s-maxage=3600, stale-while-revalidate=59'
   )
   return getServerSideSitemap(ctx, fields)
+}
+
+function resolveSitemapLink(siteData, siteMode) {
+  return normalizeSitemapBaseUrl(
+    (siteMode ? process.env.NEXT_PUBLIC_LINK : null) ||
+      siteConfig('LINK', siteData?.siteInfo?.link || BLOG.LINK, siteData?.NOTION_CONFIG)
+  )
+}
+
+function buildCommercialSitemapFields(siteMode, link, dateNow) {
+  const home = buildSitemapLoc({ baseUrl: link })
+  const fields = home
+    ? [{ loc: home, lastmod: dateNow, changefreq: 'daily', priority: '1.0' }]
+    : []
+
+  if (siteMode === 'seo') {
+    fields.push(...buildPlaybookSitemapFields(link, dateNow))
+  }
+
+  return fields
+}
+
+function buildPlaybookSitemapFields(link, dateNow) {
+  const lastmod = toSitemapDateString(playbookData.updatedAt, dateNow)
+  return (Array.isArray(playbookData.lessons) ? playbookData.lessons : [])
+    .map(lesson => {
+      const loc = buildSitemapLoc({
+        baseUrl: link,
+        slug: `playbook/${lesson.slug}`
+      })
+      return loc
+        ? { loc, lastmod, changefreq: 'weekly', priority: '0.85' }
+        : null
+    })
+    .filter(Boolean)
 }
 
 function generateLocalesSitemap(link, allPages, locale) {

@@ -43,17 +43,21 @@ function log(...args) {
   console.log('[apply-patches]', ...args)
 }
 
-function run(cmd, opts = {}) {
-  return spawnSync(cmd, {
-    cwd: opts.cwd || PROJECT_ROOT,
-    stdio: opts.silent ? 'pipe' : 'inherit',
-    shell: true,
-    env: { ...process.env, CI: '1' }
-  })
-}
-
 function runPatchPackage() {
-  return run('npx patch-package').status
+  const result = spawnSync(
+    process.execPath,
+    [path.join(PROJECT_ROOT, 'node_modules', 'patch-package', 'index.js')],
+    {
+      cwd: PROJECT_ROOT,
+      stdio: 'inherit',
+      env: { ...process.env, CI: '1' }
+    }
+  )
+  if (result.error) {
+    log(`failed to start patch-package: ${result.error.message}`)
+    return 1
+  }
+  return result.status ?? 1
 }
 
 /** 从 patches 目录解析 { 包名: { version, patchPath, files[] }[] } */

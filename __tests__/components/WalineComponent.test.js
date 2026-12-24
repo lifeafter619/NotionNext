@@ -200,6 +200,8 @@ describe('WalineComponent', () => {
     expect(options.emoji).toContain(
       'https://npm.elemecdn.com/@waline/emojis@1.2.0/tieba'
     )
+    expect(options.emoji).not.toContain('//file.66619.eu.org/beluga-emoji')
+    expect(options.emoji).not.toContain('//file.66619.eu.org/ikun-emoji')
     expect(options.reaction[0]).toBe(
       'https://npm.elemecdn.com/@waline/emojis@1.2.0/tieba/tieba_agree.png'
     )

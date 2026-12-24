@@ -20,12 +20,10 @@ describe('default feature config', () => {
     expect(analyticsConfig.ANALYTICS_BUSUANZI_ENABLE).toBe(true)
   })
 
-  it('loads LXGW WenKai by default as the opt-in web font', () => {
+  it('does not load a third-party web font by default', () => {
     const fontConfig = require('@/conf/font.config')
 
-    expect(fontConfig.FONT_URL).toEqual([
-      'https://npm.elemecdn.com/lxgw-wenkai-webfont@1.7.0/style.css'
-    ])
+    expect(fontConfig.FONT_URL).toEqual([])
   })
 
   it('allows an explicit web font stylesheet opt-in', () => {

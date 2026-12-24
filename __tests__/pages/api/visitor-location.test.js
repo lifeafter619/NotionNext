@@ -98,7 +98,7 @@ describe('/api/visitor-location', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('does not expose Baidu error responses', async () => {
+  it('degrades gracefully when Baidu rejects the lookup', async () => {
     fetch.mockResolvedValue({
       ok: true,
       json: async () => ({ status: 302, message: 'quota exceeded' })
@@ -106,8 +106,8 @@ describe('/api/visitor-location', () => {
     const res = createResponse()
     await handler(createRequest(), res)
 
-    expect(res.statusCode).toBe(502)
-    expect(res.body).toEqual({ error: 'Location lookup failed' })
+    expect(res.statusCode).toBe(200)
+    expect(res.body).toEqual({ city: '未知地区' })
   })
 
   it('falls back to the country for visitors without city data', async () => {
@@ -141,7 +141,8 @@ describe('/api/visitor-location', () => {
     await jest.advanceTimersByTimeAsync(4000)
     await request
 
-    expect(res.statusCode).toBe(504)
+    expect(res.statusCode).toBe(200)
+    expect(res.body).toEqual({ city: '未知地区' })
     jest.useRealTimers()
   })
 })

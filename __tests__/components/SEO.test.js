@@ -1,5 +1,14 @@
 import { render } from '@testing-library/react'
-import SEO, { generateStructuredData } from '@/components/SEO'
+import SEO, {
+  generateStructuredData,
+  serializeStructuredData
+} from '@/components/SEO'
+
+let mockRouter = { pathname: '/', route: '/', query: {}, asPath: '/' }
+
+jest.mock('next/router', () => ({
+  useRouter: () => mockRouter
+}))
 
 jest.mock('@/lib/config', () => ({
   siteConfig: jest.fn()
@@ -31,7 +40,11 @@ const baseSiteConfig = {
   TITLE: 'Example Blog'
 }
 
-const renderSeo = fontUrl => {
+const renderSeo = (
+  fontUrl,
+  router = { pathname: '/', route: '/', query: {}, asPath: '/' }
+) => {
+  mockRouter = router
   siteConfig.mockImplementation((key, defaultVal) => {
     if (key === 'FONT_URL') return fontUrl
     return Object.prototype.hasOwnProperty.call(baseSiteConfig, key)
@@ -92,6 +105,20 @@ describe('SEO structured data', () => {
       }
     })
     expect(data.publisher.logo.url).toBe('https://example.com/logo.png')
+    expect(data.isAccessibleForFree).toBe(true)
+  })
+
+  it('marks password-protected articles as not freely accessible', () => {
+    const data = generateStructuredData(
+      { type: 'Post', title: 'Protected article', passwordProtected: true },
+      siteInfo,
+      'https://example.com/article/protected',
+      'https://example.com/cover.png',
+      'Example Author',
+      'https://example.com'
+    )
+
+    expect(data.isAccessibleForFree).toBe(false)
   })
 
   it('generates WebSite data for non-article pages', () => {
@@ -110,6 +137,14 @@ describe('SEO structured data', () => {
       name: 'Example Blog',
       url: 'https://example.com'
     })
+  })
+
+  it('escapes script-closing markup in untrusted structured-data values', () => {
+    const headline = '</script><script>alert(1)</script>'
+    const serialized = serializeStructuredData({ headline })
+
+    expect(serialized).not.toMatch(/<\/?script/i)
+    expect(JSON.parse(serialized)).toEqual({ headline })
   })
 })
 
@@ -139,6 +174,59 @@ describe('SEO font resource hints', () => {
       container.querySelector('link[href="https://fonts.gstatic.com"]')
     ).toBeInTheDocument()
   })
+})
+
+describe('SEO parameter handling', () => {
+  it('marks keyword query URLs noindex while keeping their canonical URL clean', () => {
+    const { container } = renderSeo('', {
+      pathname: '/',
+      query: { keyword: 'long article' },
+      asPath: '/?keyword=long%20article'
+    })
+
+    expect(container.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, follow'
+    )
+    expect(container.querySelector('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      'https://example.com'
+    )
+  })
+
+  it('keeps internal search result URLs noindex and canonicalized', () => {
+    const { container } = renderSeo('', {
+      pathname: '/search',
+      route: '/search',
+      query: { s: 'long article' },
+      asPath: '/search?s=long%20article'
+    })
+
+    expect(container.querySelector('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, follow'
+    )
+    expect(container.querySelector('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      'https://example.com/search'
+    )
+  })
+
+  it.each(['/?theme', '/?%74heme=heo', '/?keyword']) (
+    'marks an empty or encoded query parameter noindex at %s',
+    asPath => {
+      const { container } = renderSeo('', {
+        pathname: '/',
+        query: {},
+        asPath
+      })
+
+      expect(container.querySelector('meta[name="robots"]')).toHaveAttribute(
+        'content',
+        'noindex, follow'
+      )
+    }
+  )
 })
 
 describe('RSS discovery', () => {

@@ -6,6 +6,9 @@ import { isHttpLink } from '@/lib/utils'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 
+export const serializeStructuredData = data =>
+  JSON.stringify(data).replace(/</g, '\\u003c')
+
 /**
  * 页面的Head头，有用于SEO
  * @param {*} param0
@@ -69,9 +72,18 @@ const SEO = props => {
           }
         : siteInfo
   const canonicalUrl = String(url || LINK).split('#')[0].split('?')[0].replace(/\/+$/, '') || LINK
+  const routerSearchParams = new URL(
+    String(router?.asPath || '/'),
+    'https://notionnext.local'
+  ).searchParams
+  const routerQuery = router?.query || {}
   const hasThemeQueryParam =
-    Boolean(router?.query?.theme) || /[?&]theme=/i.test(String(router?.asPath || ''))
-  const robotsContent = hasThemeQueryParam
+    Object.prototype.hasOwnProperty.call(routerQuery, 'theme') ||
+    routerSearchParams.has('theme')
+  const hasKeywordQueryParam =
+    Object.prototype.hasOwnProperty.call(routerQuery, 'keyword') ||
+    routerSearchParams.has('keyword')
+  const robotsContent = hasThemeQueryParam || hasKeywordQueryParam
     ? 'noindex, follow'
     : meta?.robots || 'follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
   const TITLE = resolvedSiteInfo?.title || siteConfig('TITLE')
@@ -286,7 +298,7 @@ const SEO = props => {
       <script
         type='application/ld+json'
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
+          __html: serializeStructuredData(
             generateStructuredData(
               { ...meta, language },
               siteInfo,
@@ -302,7 +314,7 @@ const SEO = props => {
         <script
           type='application/ld+json'
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(
+            __html: serializeStructuredData(
               generateBreadcrumbStructuredData(meta, TITLE, canonicalUrl, LINK)
             )
           }}
@@ -401,7 +413,7 @@ export const generateStructuredData = (
       image: image,
       url: url,
       ...(meta?.language ? { inLanguage: meta.language } : {}),
-      isAccessibleForFree: true,
+      isAccessibleForFree: meta?.passwordProtected !== true,
       datePublished: meta.publishTime,
       dateModified: meta.modifiedTime || meta.publishTime,
       author: {
@@ -690,6 +702,7 @@ const getSEOMeta = (props, router, locale) => {
         lastEditedDay: post?.lastEditedDay,
         wordCount: post?.wordCount,
         readTime: post?.readTime,
+        passwordProtected: Boolean(post?.password),
         publishTime:
           getIsoTime(post?.publishDate) || getIsoTime(post?.date?.start_date),
         modifiedTime: getIsoTime(post?.lastEditedTime || post?.lastEditedDate)

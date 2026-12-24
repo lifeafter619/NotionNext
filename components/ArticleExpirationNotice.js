@@ -36,8 +36,10 @@ export default function ArticleExpirationNotice({
 
   const postDate = new Date(post.lastEditedDay)
   const today = new Date()
-  const diffTime = Math.abs(today - postDate)
-  const daysOld = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+  const daysOld = Math.max(
+    0,
+    Math.ceil((today - postDate) / (1000 * 60 * 60 * 24))
+  )
   const isVisible = daysOld >= daysThreshold
 
   if (!isVisible) {
@@ -79,25 +81,25 @@ export default function ArticleExpirationNotice({
       }>
       {/* 标题行：图标 + 标题独占一行，避免移动端正文被大图标挤压 */}
       <div className='flex items-center'>
-        <i className='fas fa-exclamation-triangle text-blue-500 dark:text-blue-400 mr-2 flex-shrink-0' />
-        <div className='text-blue-600 dark:text-blue-400 font-medium'>
+        <i className='fas fa-exclamation-triangle text-amber-700 dark:text-amber-300 mr-2 flex-shrink-0' />
+        <div className='font-medium'>
           {siteConfig('ARTICLE_EXPIRATION_TITLE', '温馨提醒')}
         </div>
       </div>
       {/* 正文行：独占整行宽度，移动端不再因图标留白而拥挤 */}
       <div className='mt-2 flex items-start text-sm text-gray-700 dark:text-gray-300'>
-        <i className='far fa-clock text-red-500 dark:text-red-400 mr-1 mt-0.5 flex-shrink-0' />
+        <i className='far fa-clock text-amber-700 dark:text-amber-300 mr-1 mt-0.5 flex-shrink-0' />
         <span className='leading-relaxed'>
           {(() => {
             return (
               <>
                 {articleExpirationMessageParts[0]}
-                <span className='text-red-500 dark:text-red-400 font-bold'>
+                <span className='text-amber-700 dark:text-amber-300 font-bold'>
                   {daysOld}
                 </span>
                 {tailHead}
                 {hasValidEditedDate && (
-                  <span className='text-red-500 dark:text-red-400 font-bold'>
+                  <span className='text-amber-700 dark:text-amber-300 font-bold'>
                     （{editedDateText}）
                   </span>
                 )}

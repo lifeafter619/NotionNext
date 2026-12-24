@@ -309,10 +309,8 @@ const WalineComponent = props => {
           reaction: WALINE_REACTION_PRIMARY_URLS,
           dark: 'html.dark',
           emoji: [
-            '//cdn.jsdelivr.net/npm/sticker-heo@2022.7.5/Sticker-100/',
+            'https://cdn.jsdelivr.net/npm/sticker-heo@2022.7.5/Sticker-100/',
             ...WALINE_EMOJI_PRIMARY_PRESETS,
-            '//file.66619.eu.org/beluga-emoji',
-            '//file.66619.eu.org/ikun-emoji'
           ]
         })
         watchEditSession()

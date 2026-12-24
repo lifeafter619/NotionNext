@@ -3,7 +3,7 @@
 import { useState } from 'react'
 
 const FOCUS_LABELS = {
-  canonical: { title: 'Canonical & 动态参数速测', desc: '测 ?theme= 泄漏与 Canonical 规范链接' },
+  canonical: { title: 'Canonical & 动态参数速测', desc: '测 ?theme= 的 noindex 与 Canonical 规范链接' },
   architecture: { title: '架构与索引合规速测', desc: '测 robots.txt 与 sitemap.xml 状态' },
   schema: { title: 'JSON-LD 与图片 Alt 速测', desc: '抓包检测占位 Alt 与实体 Schema' },
   ia: { title: '信息架构与内链权重速测', desc: '测站内内链比与外链流失率' },

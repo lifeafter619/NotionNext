@@ -57,4 +57,57 @@ describe('generateSitemapXml', () => {
 
     writeSpy.mockRestore()
   })
+
+  it('uses the configured Notion domain when no site mode is set', () => {
+    const previousMode = process.env.NEXT_PUBLIC_SITE_MODE
+    const previousLink = process.env.NEXT_PUBLIC_LINK
+    const writeSpy = jest
+      .spyOn(fs, 'writeFileSync')
+      .mockImplementation(() => {})
+
+    delete process.env.NEXT_PUBLIC_SITE_MODE
+    process.env.NEXT_PUBLIC_LINK = 'https://deployment.example.com/'
+
+    try {
+      generateSitemapXml({
+        NOTION_CONFIG: { LINK: 'https://notion.example.com' },
+        allPages: []
+      })
+
+      const xml = writeSpy.mock.calls[0][1]
+      expect(xml).toContain('<loc>https://notion.example.com</loc>')
+      expect(xml).not.toContain('https://deployment.example.com')
+    } finally {
+      if (previousMode === undefined) delete process.env.NEXT_PUBLIC_SITE_MODE
+      else process.env.NEXT_PUBLIC_SITE_MODE = previousMode
+      if (previousLink === undefined) delete process.env.NEXT_PUBLIC_LINK
+      else process.env.NEXT_PUBLIC_LINK = previousLink
+      writeSpy.mockRestore()
+    }
+  })
+
+  it('keeps noindex order lookup pages out of commercial sitemaps', () => {
+    const previousMode = process.env.NEXT_PUBLIC_SITE_MODE
+    const previousLink = process.env.NEXT_PUBLIC_LINK
+    const writeSpy = jest
+      .spyOn(fs, 'writeFileSync')
+      .mockImplementation(() => {})
+
+    process.env.NEXT_PUBLIC_SITE_MODE = 'seo'
+    process.env.NEXT_PUBLIC_LINK = 'https://seo.example.com'
+
+    try {
+      generateSitemapXml({ allPages: [], NOTION_CONFIG: {} })
+      const xml = writeSpy.mock.calls[0][1]
+
+      expect(xml).toContain('https://seo.example.com/playbook/')
+      expect(xml).not.toContain('/orders/lookup')
+    } finally {
+      if (previousMode === undefined) delete process.env.NEXT_PUBLIC_SITE_MODE
+      else process.env.NEXT_PUBLIC_SITE_MODE = previousMode
+      if (previousLink === undefined) delete process.env.NEXT_PUBLIC_LINK
+      else process.env.NEXT_PUBLIC_LINK = previousLink
+      writeSpy.mockRestore()
+    }
+  })
 })

@@ -40,6 +40,7 @@ jest.mock('@/lib/utils', () => ({
 jest.mock('prismjs', () => ({
   __esModule: true,
   default: {
+    languages: { js: {} },
     plugins: {
       autoloader: {},
       lineNumbers: {
@@ -49,6 +50,7 @@ jest.mock('prismjs', () => ({
     hooks: {
       add: jest.fn()
     },
+    highlightElement: jest.fn(),
     highlightAll: jest.fn(),
     highlightAllUnder: jest.fn()
   }

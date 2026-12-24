@@ -76,6 +76,13 @@ function shouldCachePublicPage(req: NextRequest) {
 }
 
 function withPublicPageCache(req: NextRequest, response: NextResponse) {
+  if (
+    req.nextUrl.searchParams.has('theme') ||
+    req.nextUrl.searchParams.has('keyword')
+  ) {
+    response.headers.set('X-Robots-Tag', 'noindex, follow')
+  }
+
   if (shouldCachePublicPage(req)) {
     response.headers.set('Cache-Control', PUBLIC_PAGE_CACHE_CONTROL)
     response.headers.set('Vercel-CDN-Cache-Control', VERCEL_CDN_CACHE_CONTROL)

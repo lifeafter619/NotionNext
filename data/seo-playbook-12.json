@@ -1,7 +1,7 @@
 {
   "title": "2026 AI 时代独立站与个人 IP：SEO & GEO 实战 12 讲",
   "version": "2026.1",
-  "updatedAt": "2026-12-12",
+  "updatedAt": "2026-12-23",
   "lessons": [
     {
       "order": 1,
@@ -10,22 +10,22 @@
       "slug": "technical-seo-stop-bleeding",
       "title": "独立站上线首日必查的 7 个权重漏水点：镜像子域、动态参数与 Canonical 铁律",
       "shortTitle": "上线首日 7 个权重漏水点",
-      "oneLiner": "封堵 ?theme= 泄漏，锁死唯一规范链接。",
+      "oneLiner": "参数页用 noindex 与 canonical 收口。",
       "readTime": "8 分钟",
       "auditFocus": "canonical",
       "microAuditPrompt": "输入你的独立站 URL，10 秒检测是否存在 ?theme= 动态参数漏洞、重复主机名或 Canonical 污染。",
       "tags": ["Technical SEO", "Canonical", "robots.txt", "权重收口"],
-      "summary": "独立站上线前 90 天搜不到，80% 不是内容不够多，而是技术漏水把有限抓取配额和外链权重切碎了。先封堵 ?theme= 参数分裂、锁定唯一 HTTPS 主域 Canonical、隔离未完成草稿页，再谈写长文。",
+      "summary": "独立站上线前 90 天搜不到，80% 不是内容不够多，而是技术漏水把有限抓取配额和外链权重切碎了。先用 noindex 与干净 canonical 处理主题和搜索参数 URL、锁定唯一 HTTPS 主域并隔离未完成草稿页，再谈写长文。",
       "keyTakeaways": [
         "全站所有 HTML 页面必须输出绝对路径、无查询参数的唯一 <link rel='canonical'>。",
-        "生产环境彻底关闭 NotionNext ?theme=xxx 预览开关，并在 robots.txt 声明 Disallow: /*?theme=*。",
+        "若参数 URL 输出 noindex，不要在 robots.txt 屏蔽它们，否则爬虫无法读取页面级索引信号；继续为参数变体输出干净 canonical。",
         "同一品牌矩阵的多个子域（如 blog. / seo. / starter.）绝不能共用同一套主站 LINK 写死 Canonical，必须逐实例锁定域名。"
       ],
       "sections": [
         {
           "heading": "一、为什么“写了很多好文章，Google 却不给流量”",
           "paragraphs": [
-            "很多工程师和独立开发者把精力全押在内容数量上，却忽略了网站上线第一天就存在的权重分裂（Index Bloat & Link Equity Dilution）。当搜索引擎爬虫和 AI 抓取器进入你的站点，如果同一篇文章能通过主域名、www 镜像、vercel.app 预览域甚至 ?theme=hexo、?theme=nobelium 等十几个主题参数访问，且每个变体返回的 Canonical 都缺参或指错域名，你的网站权重就会被拆成十几份。",
+            "很多工程师和独立开发者把精力全押在内容数量上，却忽略了网站上线第一天就存在的权重分裂（Index Bloat & Link Equity Dilution）。当搜索引擎爬虫和 AI 抓取器进入你的站点，如果同一篇文章能通过主域名、www 镜像、vercel.app 预览域甚至 ?theme=hexo、?theme=nobelium 等十几个主题参数访问，且每个变体返回的 Canonical 都缺参或指错域名，你的网站权重就会被拆散。",
             "更隐蔽的问题出现在多站点共享一套代码的场景：比如你用同一个 NotionNext 仓库同时部署主博客、SEO 教程子站和工具落地页，却忘记把生产环境的 NEXT_PUBLIC_LINK 和 Notion Config 表的 LINK 分开锁定。结果就是子站的所有页面在 HTML 头部向搜索引擎宣称“我的正主是主域名”，白白交出了全部独立排名资格。"
           ],
           "callout": "核心诊断原则：做 SEO 前先做减法。任何能让同一份正文在 2 个以上 URL 被无条件收录的漏洞，都比多写 10 篇新文章更致命。"
@@ -38,7 +38,7 @@
           "table": {
             "headers": ["编号", "技术漏水点", "典型症状", "修复阈值 / 工程动作"],
             "rows": [
-              ["01", "动态主题参数 ?theme= 泄漏", "同一文章产生十几个主题变体 URL 被抓取", "生产环境关闭 THEME_SWITCH=false 并 Disallow: /*?theme=*"],
+              ["01", "动态主题参数 ?theme= 泄漏", "同一文章产生十几个主题变体 URL 被抓取", "为主题参数 URL 输出 noindex 和干净 canonical，并确保爬虫可以读取这些页面信号"],
               ["02", "Canonical 缺失或带参/错域", "子域页面指向主站，或保留 ?utm_source=", "剥离一切 query/hash，基于站点标准 LINK 拼接绝对 URL"],
               ["03", "默认平台域名未 301 或加 noindex", "*.pages.dev / *.vercel.app 与自定义域名同时被收录", "自定义域为主 Canonical，测试预览分支强制 X-Robots-Tag: noindex"],
               ["04", "草稿 / 半成品薄页面批量暴露", "几十个仅标题或两句话的占坑页进 sitemap", "Notion 中统一改为 Invisible，仅核心转化页保留 Published"],
@@ -51,18 +51,18 @@
         {
           "heading": "三、NotionNext / Next.js 立即可落地的止血代码",
           "paragraphs": [
-            "止血不需要重构整个项目。在 NotionNext 中，只需要同时在服务端 SEO 组件和静态生成的 robots.txt 做两处硬约束，就能在 10 分钟内消灭动态参数分裂和子域 Canonical 漂移问题。"
+            "止血不需要重构整个项目。在 NotionNext 中，为参数变体输出 noindex 和去除查询参数的 canonical，并确保 robots.txt 没有屏蔽这些 URL，这样爬虫才能读取页面级索引信号。"
           ],
           "codeSnippet": {
             "language": "javascript",
-            "code": "// 1. components/SEO.js：强制剥离查询参数并优先读取实例级 NEXT_PUBLIC_LINK\nconst LINK = normalizeSiteUrl(process.env.NEXT_PUBLIC_LINK || siteConfig('LINK', siteInfo?.link, NOTION_CONFIG))\nconst canonicalUrl = String(url || LINK).split('#')[0].split('?')[0].replace(/\\/+$/, '') || LINK\n\n// 2. pages/_app.js：生产环境按站点模式锁死 ?theme= 切换入口\nconst allowThemeQuery = (themeSwitchCfg === true || themeSwitchCfg === 'true') && !process.env.NEXT_PUBLIC_SITE_MODE\nconst queryTheme = allowThemeQuery ? rawQueryTheme : null\n\n// 3. lib/utils/robots.txt.js：爬虫层双重拦截\n// Disallow: /*?theme=*\n// Disallow: /api/"
+            "code": "// 1. components/SEO.js：强制剥离查询参数并优先读取实例级 NEXT_PUBLIC_LINK\nconst LINK = normalizeSiteUrl(process.env.NEXT_PUBLIC_LINK || siteConfig('LINK', siteInfo?.link, NOTION_CONFIG))\nconst canonicalUrl = String(url || LINK).split('#')[0].split('?')[0].replace(/\\/+$/, '') || LINK\n\n// 2. pages/_app.js：生产环境按站点模式锁死 ?theme= 切换入口\nconst allowThemeQuery = (themeSwitchCfg === true || themeSwitchCfg === 'true') && !process.env.NEXT_PUBLIC_SITE_MODE\nconst queryTheme = allowThemeQuery ? rawQueryTheme : null\n\n// 3. pages/robots.txt.js：只限制私有 API，保留参数页索引信号\n// Disallow: /api/"
           }
         }
       ],
       "checklist": [
         "确认浏览器查看页面源代码时 <link rel='canonical'> 与当前站点正式域名完全一致且无任何查询参数。",
         "访问 https://你的域名/?theme=hexo 确认不会切换为其他主题界面。",
-        "打开 /robots.txt 确认包含 Disallow: /*?theme=* 与准确的子域 Sitemap 地址。",
+        "打开 /robots.txt 确认 API 路径受到限制、参数 URL 未被屏蔽，并且 Sitemap 地址指向当前站点。",
         "检查 /sitemap.xml 内不存在仅含占位符或草稿编号的空白 URL。"
       ]
     },
@@ -457,7 +457,7 @@
           "heading": "一、为什么“免费给痛点，付费给解药”是最健康的独立站商业模型",
           "paragraphs": [
             "很多技术人做免费在线工具最后全做成了慈善服务器：要么全量免费跑大模型把 API 额度刷爆，要么工具本身极其简陋只做前端正则糊弄用户，根本建立不起支付信任。",
-            "高毛利的设计其实是**双层解耦架构**：第一层（免费体检舱）完全由服务端原生并发抓包 + 确定性 DOM / HTTP 头解析器完成，耗时不到 3 秒、大模型 Token 成本恒等于 **0**。它把对手网站里真实抓出来的报错证据（比如确实缺少 `/llms.txt`、图片确实含默认 `alt=\"notion image\"`、Robots 确实未拦截 `?theme=`）摆到访客眼前；第二层（$9.9 解锁）再调用大容量旗舰推理模型结合刚刚抓到的网站真实技术栈、标题结构与业务领域，生成几十条可直接复制上线的定制代码与 30 个长尾选题。既有零边际损耗的防爆设计，又有无法作假的付费价值交付。"
+            "高毛利的设计其实是**双层解耦架构**：第一层（免费体检舱）完全由服务端原生并发抓包 + 确定性 DOM / HTTP 头解析器完成，耗时不到 3 秒、大模型 Token 成本恒等于 **0**。它把对手网站里真实抓出来的报错证据（比如确实缺少 `/llms.txt`、图片确实含默认 `alt=\"notion image\"`、Robots 未正确处理 `?theme=`）摆到访客眼前；第二层（$9.9 解锁）再调用大容量旗舰推理模型结合刚刚抓到的网站真实技术栈、标题结构与业务领域，生成几十条可直接复制上线的定制代码与 30 个长尾选题。既有零边际损耗的防爆设计，又有无法作假的付费价值交付。"
           ]
         },
         {

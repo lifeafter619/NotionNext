@@ -1,0 +1,84 @@
+diff --git a/node_modules/react-notion-x/build/context-CYjK_NY4.d.ts b/node_modules/react-notion-x/build/context-CYjK_NY4.d.ts
+index a3db083..1706694 100644
+--- a/node_modules/react-notion-x/build/context-CYjK_NY4.d.ts
++++ b/node_modules/react-notion-x/build/context-CYjK_NY4.d.ts
+@@ -22,6 +22,7 @@ interface NotionComponents {
+     block: types.ButtonBlock;
+     className?: string;
+   }>;
++  File?: any;
+   Collection: any;
+   Property?: any;
+   propertyTextValue: ComponentOverrideFn;
+diff --git a/node_modules/react-notion-x/build/src-B3i0Klwz.js b/node_modules/react-notion-x/build/src-B3i0Klwz.js
+index 8731039..3d8a2ee 100644
+--- a/node_modules/react-notion-x/build/src-B3i0Klwz.js
++++ b/node_modules/react-notion-x/build/src-B3i0Klwz.js
+@@ -2022,6 +2022,7 @@ const defaultComponents = {
+ 	Checkbox,
+ 	Callout: void 0,
+ 	Button: void 0,
++	File: void 0,
+ 	Code: dummyComponent("Code"),
+ 	Equation: dummyComponent("Equation"),
+ 	Collection: dummyComponent("Collection"),
+@@ -2751,7 +2752,7 @@ function Block$1(props) {
+ 						]
+ 					})]
+ 				});
+-			} else return /* @__PURE__ */ jsxs("main", {
++			} else return /* @__PURE__ */ jsxs("article", {
+ 				className: cs("notion", darkMode ? "dark-mode" : "light-mode", "notion-page", page_full_width && "notion-full-width", page_small_text && "notion-small-text", blockId, className, bodyClassName),
+ 				children: [
+ 					/* @__PURE__ */ jsx("div", { className: "notion-viewport" }),
+@@ -2881,22 +2882,18 @@ function Block$1(props) {
+ 			const isTopLevel = block.type !== ((_getBlockValue2 = getBlockValue(recordMap.block[block.parent_id])) === null || _getBlockValue2 === void 0 ? void 0 : _getBlockValue2.type);
+ 			const start = getListNumber(block.id, recordMap.block);
+ 			if (block.content) {
+-				const listItem = block.properties ? /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(Text, {
+-					value: block.properties.title,
+-					block
+-				}) }) : null;
+-				if (block.type === "bulleted_list") output = /* @__PURE__ */ jsxs(Fragment, { children: [listItem, /* @__PURE__ */ jsx("ul", {
++				const childList = block.type === "bulleted_list" ? /* @__PURE__ */ jsx("ul", {
+ 					className: cs("notion-list", "notion-list-disc", blockId),
+ 					children
+-				})] });
+-				else {
+-					const nestingLevel = getListNestingLevel(block.id, recordMap.block);
+-					output = /* @__PURE__ */ jsxs(Fragment, { children: [listItem, /* @__PURE__ */ jsx("ol", {
+-						className: cs("notion-list", "notion-list-numbered", blockId),
+-						style: { listStyleType: getListStyle(nestingLevel + 1) },
+-						children
+-					})] });
+-				}
++				}) : /* @__PURE__ */ jsx("ol", {
++					className: cs("notion-list", "notion-list-numbered", blockId),
++					style: { listStyleType: getListStyle(getListNestingLevel(block.id, recordMap.block) + 1) },
++					children
++				});
++				output = block.properties ? /* @__PURE__ */ jsxs("li", { children: [/* @__PURE__ */ jsx(Text, {
++					value: block.properties.title,
++					block
++				}), childList] }) : childList;
+ 			} else output = block.properties ? /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(Text, {
+ 				value: block.properties.title,
+ 				block
+@@ -2938,10 +2935,13 @@ function Block$1(props) {
+ 			block,
+ 			className: blockId
+ 		});
+-		case "file": return /* @__PURE__ */ jsx(File, {
+-			block,
+-			className: blockId
+-		});
++		case "file": {
++			const FileComponent = components.File || File;
++			return /* @__PURE__ */ jsx(FileComponent, {
++				block,
++				className: blockId
++			});
++		}
+ 		case "equation": return /* @__PURE__ */ jsx(components.Equation, {
+ 			block,
+ 			inline: false,

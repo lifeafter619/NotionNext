@@ -32,10 +32,7 @@ export default function TouchMeCard() {
           {/* 背景图片 */}
           <div
             className='absolute left-0 top-0 w-full h-full z-0'
-            style={{
-              background:
-                'url(https://bu.dusays.com/2023/05/16/64633c4cd36a9.png) center center no-repeat'
-            }}></div>
+            aria-hidden='true'></div>
 
           {/* 蒙版效果 - 鼠标悬停显示 */}
           <div className='absolute inset-0 bg-[var(--heo-color-primary)] dark:bg-[var(--heo-color-accent)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-20'>

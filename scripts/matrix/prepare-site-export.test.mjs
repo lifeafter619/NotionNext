@@ -1,11 +1,56 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  buildRobotsTxt,
+  buildCommercialSitemapUrls,
   buildLlmsTxt,
   buildSecurityHeaders,
   mergeCustomRedirectsText,
   parseCustomRedirects
 } from './prepare-site-export.mjs'
+
+test('export robots leaves parameter noindex signals crawlable and declares the sitemap', () => {
+  const robots = buildRobotsTxt('https://starter.tangly1024.com')
+
+  assert.match(robots, /User-agent: OAI-SearchBot/)
+  assert.match(robots, /User-agent: PerplexityBot/)
+  assert.match(robots, /User-agent: Claude-SearchBot/)
+  assert.match(robots, /Disallow: \/api\//)
+  assert.doesNotMatch(robots, /Disallow: .*\?theme=/i)
+  assert.doesNotMatch(robots, /Disallow: .*keyword=/i)
+  assert.doesNotMatch(robots, /Disallow: \/orders\/lookup/)
+  assert.match(robots, /Sitemap: https:\/\/starter\.tangly1024\.com\/sitemap\.xml/)
+  assert.match(robots, /# LLMs: https:\/\/starter\.tangly1024\.com\/llms\.txt/)
+})
+
+test('commercial sitemaps only list indexable landing and lesson pages', () => {
+  const seoUrls = buildCommercialSitemapUrls(
+    'seo',
+    'https://seo.example.com/',
+    [{ slug: 'lesson-one' }],
+    '2026-12-24',
+    '2026-12-12'
+  )
+  const starterUrls = buildCommercialSitemapUrls(
+    'starter',
+    'https://starter.example.com',
+    [],
+    '2026-12-23'
+  )
+
+  assert.deepEqual(seoUrls.map(({ loc }) => loc), [
+    'https://seo.example.com',
+    'https://seo.example.com/playbook/lesson-one'
+  ])
+  assert.deepEqual(seoUrls.map(({ lastmod }) => lastmod), [
+    '2026-12-24',
+    '2026-12-12'
+  ])
+  assert.deepEqual(starterUrls.map(({ loc }) => loc), [
+    'https://starter.example.com'
+  ])
+  assert.equal(buildCommercialSitemapUrls('blog', 'https://blog.example.com', [], '2026-12-23'), null)
+})
 
 test('opt-in security headers & custom redirects produce nothing when unset', () => {
   assert.deepEqual(parseCustomRedirects(''), [])

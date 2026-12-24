@@ -3,6 +3,7 @@ import { getClientIp } from '@/lib/middleware/security'
 
 const BAIDU_LOCATION_URL = 'https://api.map.baidu.com/location/ip'
 const REQUEST_TIMEOUT_MS = 4000
+const UNKNOWN_CITY = '未知地区'
 
 function normalizeIp(value) {
   const ip = String(value || '').trim()
@@ -41,7 +42,7 @@ export default async function handler(req, res) {
       headers: { Accept: 'application/json' }
     })
     if (!response.ok) {
-      return res.status(502).json({ error: 'Location service unavailable' })
+      return res.status(200).json({ city: UNKNOWN_CITY })
     }
 
     const data = await response.json()
@@ -49,13 +50,12 @@ export default async function handler(req, res) {
     const city =
       detail?.city || detail?.province || detail?.district || detail?.nation
     if (Number(data?.status) !== 0 || !city) {
-      return res.status(502).json({ error: 'Location lookup failed' })
+      return res.status(200).json({ city: UNKNOWN_CITY })
     }
 
     return res.status(200).json({ city })
   } catch (error) {
-    const status = error?.name === 'AbortError' ? 504 : 502
-    return res.status(status).json({ error: 'Location service unavailable' })
+    return res.status(200).json({ city: UNKNOWN_CITY })
   } finally {
     clearTimeout(timeoutId)
   }

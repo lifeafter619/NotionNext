@@ -3,7 +3,8 @@ import {
   cleanPostListForClient,
   cleanPostListItemForClient,
   selectCategoryPreviewPostsForClient,
-  stripServerOnlyPostFields
+  stripServerOnlyPostFields,
+  stripRenderOnlyBlockMetadata
 } from '@/lib/utils/clientPost'
 
 describe('client post data cleaning', () => {
@@ -96,6 +97,36 @@ describe('client post data cleaning', () => {
     expect(JSON.stringify(result.blockMap)).not.toContain('space1')
     expect(result.password).toBeUndefined()
     expect(post.blockMap.block.block1.value.space_id).toBe('space1')
+  })
+
+  it('removes server-only block metadata before compacting client payloads', () => {
+    const blockMap = {
+      block: {
+        block1: {
+          value: {
+            id: 'block1',
+            type: 'text',
+            created_time: 1,
+            last_edited_time: 2,
+            nav_parent_table: 'block',
+            nav_parent_id: 'page1',
+            format: {
+              block_color: 'gray_background',
+              created_attribution: { source: { kind: 'mcp' } }
+            }
+          }
+        }
+      }
+    }
+
+    const result = stripRenderOnlyBlockMetadata(blockMap)
+
+    expect(result).toBe(blockMap)
+    expect(result.block.block1.value).toEqual({
+      id: 'block1',
+      type: 'text',
+      format: { block_color: 'gray_background' }
+    })
   })
 
   it('keeps search payload fields only when explicitly requested', () => {

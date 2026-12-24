@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import TanglyMatrixBar from '@/components/TanglyMatrixBar'
 import LemonOverlayModal from '@/components/Billing/LemonOverlay'
 import {
@@ -560,9 +561,9 @@ function SeoGeoLabWorkspace() {
                   className='text-[#d6d3cb] underline hover:text-[#ff8a5b]'>
                   {showTokenInput ? '收起核销框' : '已有凭证码？立即核销'}
                 </button>
-                <a href='/orders/lookup' className='text-[#9a968d] hover:text-[#f2f0eb]'>
+                <Link href='/orders/lookup' className='text-[#9a968d] hover:text-[#f2f0eb]'>
                   已购找回 →
-                </a>
+                </Link>
               </div>
             </div>
 
@@ -804,9 +805,9 @@ function SeoGeoLabWorkspace() {
             Tangly Launchpad 商业工场
           </a>
           <span>·</span>
-          <a href='/orders/lookup' className='hover:text-[#f2f0eb]'>
+          <Link href='/orders/lookup' className='hover:text-[#f2f0eb]'>
             📦 已购订单提取
-          </a>
+          </Link>
         </div>
       </footer>
 

@@ -227,23 +227,14 @@ const LayoutBase = props => {
  * @returns
  */
 const LayoutIndex = props => {
-  const prioritizeFirstCover =
-    siteConfig('HEO_HOME_BANNER_ENABLE', true, CONFIG) === false
-
   return (
     <div id='post-outer-wrapper' className='px-5 md:px-0'>
       {/* 文章分类条 */}
       <CategoryBar {...props} />
       {siteConfig('POST_LIST_STYLE') === 'page' ? (
-        <BlogPostListPage
-          {...props}
-          prioritizeFirstCover={prioritizeFirstCover}
-        />
+        <BlogPostListPage {...props} />
       ) : (
-        <BlogPostListScroll
-          {...props}
-          prioritizeFirstCover={prioritizeFirstCover}
-        />
+        <BlogPostListScroll {...props} />
       )}
     </div>
   )

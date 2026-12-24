@@ -28,10 +28,12 @@ import {
   useContext,
   useEffect,
   useCallback,
-  useMemo
+  useMemo,
+  useState
 } from 'react'
 import { NotionRenderer } from 'react-notion-x'
 import OriginalityProof from './OriginalityProof'
+import { NotionCode } from './NotionCode'
 
 // 正文图片元数据（首图 src + 各图真实宽高），由 NotionPage 计算、NotionImage 消费
 const NotionImageMetaContext = createContext(null)
@@ -65,6 +67,26 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
     // blockMapHasCode 内部兼容压缩（compact）后的 blockMap（详情页数据均已压缩）
     return blockMapHasCode(post?.blockMap || post)
   }, [post])
+  const [showPrismEnhancements, setShowPrismEnhancements] = useState(!hasCode)
+
+  useEffect(() => {
+    if (!hasCode) return undefined
+
+    let idleId = null
+    const timerId = setTimeout(() => setShowPrismEnhancements(true), 1500)
+    if (typeof window !== 'undefined' && window.requestIdleCallback) {
+      clearTimeout(timerId)
+      idleId = window.requestIdleCallback(
+        () => setShowPrismEnhancements(true),
+        { timeout: 1500 }
+      )
+    }
+
+    return () => {
+      clearTimeout(timerId)
+      if (idleId !== null) window.cancelIdleCallback?.(idleId)
+    }
+  }, [hasCode])
 
   // 处理图片点击事件
   const handleImageClick = useCallback(
@@ -317,19 +339,21 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
         id={contentId}
         className={`mx-auto overflow-hidden ${className || ''}`}
         onClick={handleImageClick}>
-        <NotionImageMetaContext.Provider value={imageMeta}>
-          <NotionRenderer
-            recordMap={cleanBlockMap}
-            mapPageUrl={mapPageUrl}
-            mapImageUrl={mapImgUrl}
-            forceCustomImages
-            components={rendererComponents}
-          />
-        </NotionImageMetaContext.Provider>
+        {cleanBlockMap?.block && Object.keys(cleanBlockMap.block).length > 0 && (
+          <NotionImageMetaContext.Provider value={imageMeta}>
+            <NotionRenderer
+              recordMap={cleanBlockMap}
+              mapPageUrl={mapPageUrl}
+              mapImageUrl={mapImgUrl}
+              forceCustomImages
+              components={rendererComponents}
+            />
+          </NotionImageMetaContext.Provider>
+        )}
 
         <AdEmbed />
         <OriginalityProof proof={post?.originalityProof} />
-        {hasCode && <PrismMac />}
+        {hasCode && showPrismEnhancements && <PrismMac />}
       </div>
       <ReadingPositionSaver postId={post?.id} enabled={enableReadingPosition} />
     </>
@@ -672,13 +696,7 @@ export function retryNotionArticleAsset(target, notionHost = BLOG.NOTION_HOST) {
 export { getOriginalNotionImageSource } from '@/lib/notionAssetUrl'
 
 // 代码
-const Code = dynamic(
-  () =>
-    import('react-notion-x/build/third-party/code').then(m => {
-      return m.Code
-    }),
-  { ssr: false }
-)
+const Code = dynamic(() => Promise.resolve(NotionCode), { ssr: false })
 
 // 公式
 const Equation = dynamic(

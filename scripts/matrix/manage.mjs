@@ -2129,9 +2129,10 @@ async function runVerify(args) {
       detail: { lookupHtmlStatus: lookupHtmlRes.status, lookupVerified, downloadVerified }
     })
 
-    // Assertion 6: Matrix Bar + ?theme=hexo blocked + Clean Canonical + robots.txt
-    const [blogHtml, seoThemeHtml, starterThemeHtml, blogRobots, seoRobots, starterRobots] = await Promise.all([
+    // Assertion 6: Matrix Bar + crawlable noindex theme URLs + clean canonical + robots.txt
+    const [blogHtml, blogThemeHtml, seoThemeHtml, starterThemeHtml, blogRobots, seoRobots, starterRobots] = await Promise.all([
       fetch(`${blogBase}/`).then(r => r.text()),
+      fetch(`${blogBase}/?theme=hexo`).then(r => r.text()),
       fetch(`${seoBase}/?theme=hexo`).then(r => r.text()),
       fetch(`${starterBase}/?theme=hexo`).then(r => r.text()),
       fetch(`${blogBase}/robots.txt`).then(r => r.text()),
@@ -2147,16 +2148,22 @@ async function runVerify(args) {
     const starterCanonOk = /<link[^>]+rel=["']canonical["'][^>]+href=["']https:\/\/starter\.tangly1024\.com["']/i.test(
       starterThemeHtml
     )
+    const themeNoindexOk = [blogThemeHtml, seoThemeHtml, starterThemeHtml].every(
+      html => /<meta[^>]+name=["']robots["'][^>]+content=["']noindex, follow["']/i.test(html)
+    )
     const robotsOk =
-      blogRobots.includes('/*?theme=*') &&
-      seoRobots.includes('/*?theme=*') &&
-      starterRobots.includes('/*?theme=*')
+      [blogRobots, seoRobots, starterRobots].every(
+        robots =>
+          !/Disallow:\s*[^\r\n]*\?theme=/i.test(robots) &&
+          !/Disallow:\s*[^\r\n]*\?keyword=/i.test(robots) &&
+          !/Disallow:\s*\/search\?\*/i.test(robots)
+      )
 
     assertions.push({
       id: 6,
-      name: '三站统一 28px 集团顶栏 + ?theme= 参数封堵 + 干净 Canonical + robots.txt',
-      pass: hasBarAll && seoCanonOk && starterCanonOk && robotsOk,
-      detail: { hasBarAll, seoCanonOk, starterCanonOk, robotsOk }
+      name: '三站统一 28px 集团顶栏 + 参数 URL noindex + 干净 Canonical + robots.txt',
+      pass: hasBarAll && seoCanonOk && starterCanonOk && themeNoindexOk && robotsOk,
+      detail: { hasBarAll, seoCanonOk, starterCanonOk, themeNoindexOk, robotsOk }
     })
   } finally {
     if (notionToken) {

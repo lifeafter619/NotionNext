@@ -51,6 +51,7 @@ const PrismMac = () => {
     let hasInitialized = false
     // 行号需在主题样式生效后重新校准行高，保留主题加载 Promise
     let prismThemeLoaded = null
+    const highlightedCodeElements = new WeakSet()
 
     const renderCodeEnhancements = () => {
       if (isDisposed) return
@@ -77,7 +78,9 @@ const PrismMac = () => {
         const dispose = renderPrismMac(
           codeLineNumbers,
           codeMacBar,
-          prismThemeLoaded
+          prismThemeLoaded,
+          null,
+          highlightedCodeElements
         )
         stopLineNumbers = typeof dispose === 'function' ? dispose : () => {}
         const stopMermaid = renderMermaid(mermaidCDN, isDarkMode)
@@ -135,6 +138,19 @@ const PrismMac = () => {
       renderCodeEnhancements()
 
       const loadedLanguagesBefore = new Set(Object.keys(Prism?.languages || {}))
+      const articleEl = getNotionArticle()
+      const needsAutoloader = Array.from(
+        articleEl?.querySelectorAll('pre.notion-code code') || []
+      ).some(codeEl => {
+        const language = (codeEl.className || '').match(/language-([\w-]+)/)?.[1]
+        return Boolean(
+          language &&
+            language !== 'mermaid' &&
+            !loadedLanguagesBefore.has(language)
+        )
+      })
+      if (!needsAutoloader || !prismjsAutoLoader) return true
+
       loadExternalResource(prismjsAutoLoader, 'js')
         .then(() => {
           if (isDisposed) return
@@ -146,14 +162,49 @@ const PrismMac = () => {
           const codeEls = articleEl
             ? Array.from(articleEl.querySelectorAll('pre.notion-code code'))
             : []
-          const needsAutoloaderPass = codeEls.some(codeEl => {
+          const missingLanguageCodeEls = codeEls.filter(codeEl => {
             const match = (codeEl.className || '').match(/language-([\w-]+)/)
             const lang = match?.[1]
-            return Boolean(lang && !loadedLanguagesBefore.has(lang))
+            // Mermaid is rendered by its own runtime and has no Prism grammar.
+            return Boolean(
+              lang && lang !== 'mermaid' && !loadedLanguagesBefore.has(lang)
+            )
           })
-          if (needsAutoloaderPass) {
-            renderCodeEnhancements()
+          const autoloader = window?.Prism?.plugins?.autoloader
+          if (missingLanguageCodeEls.length === 0 || !autoloader?.loadLanguages) {
+            return
           }
+
+          const missingLanguages = Array.from(
+            new Set(
+              missingLanguageCodeEls.map(codeEl =>
+                (codeEl.className || '').match(/language-([\w-]+)/)?.[1]
+              )
+            )
+          )
+          const highlightMissingCode = () => {
+            if (isDisposed) return
+            const previousCleanup = stopLineNumbers
+            const extraCleanup = renderPrismMac(
+              codeLineNumbers,
+              codeMacBar,
+              prismThemeLoaded,
+              missingLanguageCodeEls,
+              highlightedCodeElements
+            )
+            stopLineNumbers = () => {
+              previousCleanup()
+              extraCleanup()
+            }
+          }
+          autoloader.loadLanguages(
+            missingLanguages,
+            highlightMissingCode,
+            err => {
+              console.warn(`[PrismMac] prism language load failed: ${err}`)
+              highlightMissingCode()
+            }
+          )
         })
         .catch(err => {
           console.warn('[PrismMac] prism autoloader load failed:', err)
@@ -180,7 +231,21 @@ const PrismMac = () => {
         /* ignore */
       }
     }
-  }, [pathname, isDarkMode])
+  }, [
+    pathname,
+    isDarkMode,
+    codeMacBar,
+    codeCollapse,
+    codeCollapseExpandDefault,
+    codeLineNumbers,
+    mermaidCDN,
+    prismThemeDarkPath,
+    prismThemeLightPath,
+    prismThemePrefixPath,
+    prismThemeSwitch,
+    prismjsAutoLoader,
+    prismjsPath
+  ])
 
   return <></>
 }
@@ -572,7 +637,7 @@ const renderMermaid = (mermaidCDN, isDarkMode) => {
   if (!articles || articles.length === 0) return () => {}
   const interactionCleanups = new Set()
   let disposed = false
-  let rendering = false
+  let mermaidQueue = Promise.resolve()
   let mermaidLoadPromise = null
 
   const getMermaidBlocks = () =>
@@ -598,6 +663,7 @@ const renderMermaid = (mermaidCDN, isDarkMode) => {
       for (const block of getMermaidBlocks()) {
         delete block.dataset.mermaidRendered
         delete block.dataset.mermaidRendering
+        delete block.dataset.mermaidQueued
       }
     }
   }
@@ -613,69 +679,91 @@ const renderMermaid = (mermaidCDN, isDarkMode) => {
     return mermaidLoadPromise
   }
 
-  const processMermaid = async targetBlocks => {
-    if (disposed || rendering) return
+  const processMermaid = targetBlocks => {
+    if (disposed) return mermaidQueue
 
     const candidateBlocks = Array.isArray(targetBlocks)
       ? targetBlocks
       : getMermaidBlocks()
-    const pending = []
+    const queued = []
     for (const block of candidateBlocks) {
-      if (block.dataset.mermaidRendered || block.dataset.mermaidRendering) {
+      if (
+        block.dataset.mermaidRendered ||
+        block.dataset.mermaidRendering ||
+        block.dataset.mermaidQueued
+      ) {
         continue
       }
       const code = block.querySelector('code.language-mermaid, code')
       const chart = code?.textContent
       if (!chart?.trim()) continue
 
-      block.querySelector('.mermaid')?.remove()
-      const node = document.createElement('div')
-      node.className = 'mermaid'
-      node.textContent = chart
-      block.dataset.mermaidRendering = 'true'
-      block.appendChild(node)
-      pending.push({ block, node })
+      block.dataset.mermaidQueued = 'true'
+      queued.push({ block, chart })
     }
 
-    if (pending.length === 0) return
-    rendering = true
+    if (queued.length === 0) return mermaidQueue
 
-    try {
-      await getLoadPromise()
-      if (disposed) return
-      const mermaid = window.mermaid
-      if (!mermaid) throw new Error('Mermaid runtime is unavailable')
+    const renderQueued = async () => {
+      if (disposed) {
+        queued.forEach(({ block }) => delete block.dataset.mermaidQueued)
+        return
+      }
 
-      mermaid.initialize({
-        startOnLoad: false,
-        theme: isDarkMode ? 'dark' : 'default',
-        securityLevel: 'loose',
-        flowchart: { useMaxWidth: true, htmlLabels: true },
-        sequence: { useMaxWidth: true },
-        gantt: { useMaxWidth: true }
-      })
+      const pending = []
+      for (const { block, chart } of queued) {
+        delete block.dataset.mermaidQueued
+        if (!block.isConnected) continue
 
-      await mermaid.run({ nodes: pending.map(item => item.node) })
-      if (disposed) return
+        block.querySelector('.mermaid')?.remove()
+        const node = document.createElement('div')
+        node.className = 'mermaid'
+        node.textContent = chart
+        block.dataset.mermaidRendering = 'true'
+        block.appendChild(node)
+        pending.push({ block, node })
+      }
 
-      for (const { block, node } of pending) {
-        const svg = node.querySelector('svg')
-        if (svg && !svg.closest('.mermaid-container')) {
-          const cleanup = wrapMermaid(svg)
-          if (typeof cleanup === 'function') interactionCleanups.add(cleanup)
+      if (pending.length === 0) return
+
+      try {
+        await getLoadPromise()
+        if (disposed) return
+        const mermaid = window.mermaid
+        if (!mermaid) throw new Error('Mermaid runtime is unavailable')
+
+        mermaid.initialize({
+          startOnLoad: false,
+          theme: isDarkMode ? 'dark' : 'default',
+          securityLevel: 'loose',
+          flowchart: { useMaxWidth: true, htmlLabels: true },
+          sequence: { useMaxWidth: true },
+          gantt: { useMaxWidth: true }
+        })
+
+        await mermaid.run({ nodes: pending.map(item => item.node) })
+        if (disposed) return
+
+        for (const { block, node } of pending) {
+          const svg = node.querySelector('svg')
+          if (svg && !svg.closest('.mermaid-container')) {
+            const cleanup = wrapMermaid(svg)
+            if (typeof cleanup === 'function') interactionCleanups.add(cleanup)
+          }
+          delete block.dataset.mermaidRendering
+          block.dataset.mermaidRendered = 'true'
         }
-        delete block.dataset.mermaidRendering
-        block.dataset.mermaidRendered = 'true'
+      } catch (err) {
+        console.error('Mermaid render error:', err)
+        for (const { block, node } of pending) {
+          delete block.dataset.mermaidRendering
+          node.remove()
+        }
       }
-    } catch (err) {
-      console.error('Mermaid render error:', err)
-      for (const { block, node } of pending) {
-        delete block.dataset.mermaidRendering
-        node.remove()
-      }
-    } finally {
-      rendering = false
     }
+
+    mermaidQueue = mermaidQueue.then(renderQueued, renderQueued)
+    return mermaidQueue
   }
 
   let mermaidIntersectionObserver = null
@@ -1017,11 +1105,18 @@ const SYNC_HIGHLIGHT_BLOCK_THRESHOLD = 6
 const HIGHLIGHT_FRAME_BUDGET_MS = 10
 const LINE_NUMBER_RESIZE_BATCH_SIZE = 8
 
-function decorateMacCodeBars(container, codeMacBar) {
+function decorateMacCodeBars(container, codeMacBar, codeElements) {
   if (!codeMacBar || !container) return
-  const codeToolBars = container.getElementsByClassName('code-toolbar')
-  if (!codeToolBars) return
-  Array.from(codeToolBars).forEach(item => {
+  const codeToolBars = Array.isArray(codeElements)
+    ? Array.from(
+        new Set(
+          codeElements
+            .map(codeEl => codeEl.closest('.code-toolbar'))
+            .filter(Boolean)
+        )
+      )
+    : Array.from(container.getElementsByClassName('code-toolbar'))
+  codeToolBars.forEach(item => {
     try {
       const existPreMac = item.getElementsByClassName('pre-mac')
       if (existPreMac.length < 1) {
@@ -1036,34 +1131,72 @@ function decorateMacCodeBars(container, codeMacBar) {
   })
 }
 
-function renderPrismMac(codeLineNumbers, codeMacBar, prismThemeLoaded) {
+function renderPrismMac(
+  codeLineNumbers,
+  codeMacBar,
+  prismThemeLoaded,
+  onlyCodeElements,
+  previouslyHighlightedCodeElements = new WeakSet()
+) {
   const container = getNotionArticle()
   let cancelled = false
   let idleTaskId = null
   let idleTaskTimer = null
-
-  // Add line numbers
-  if (codeLineNumbers) {
-    const codeBlocks = container?.getElementsByTagName('pre')
-    if (codeBlocks) {
-      Array.from(codeBlocks).forEach(item => {
-        // 换行策略由 styles/prism-code.css 统一控制（pre-wrap），此处只挂类名
-        item.classList.add('line-numbers')
-      })
-    }
-  }
+  let highlightObserver = null
 
   // 仅对文章容器内的代码块做高亮；超长文章分片高亮，避免主线程长时间卡死
   const highlightTargets =
     container && typeof Prism.highlightElement === 'function'
-      ? Array.from(
-          container.querySelectorAll(
-            'pre.notion-code code[class*="language-"], pre.notion-code code'
+      ? Array.isArray(onlyCodeElements)
+        ? onlyCodeElements.filter(codeEl => container.contains(codeEl))
+        : Array.from(
+            container.querySelectorAll(
+              'pre.notion-code code[class*="language-"], pre.notion-code code'
+            )
           )
-        )
       : []
 
-  if (highlightTargets.length > SYNC_HIGHLIGHT_BLOCK_THRESHOLD) {
+  const highlightCodeElement = codeEl => {
+    const language = (codeEl.className || '').match(/language-([\w-]+)/)?.[1]
+    if (
+      !language ||
+      !Prism.languages?.[language] ||
+      previouslyHighlightedCodeElements.has(codeEl)
+    ) {
+      return
+    }
+    try {
+      if (codeLineNumbers) {
+        codeEl.closest('pre.notion-code')?.classList.add('line-numbers')
+      }
+      Prism.highlightElement(codeEl)
+      previouslyHighlightedCodeElements.add(codeEl)
+    } catch (err) {
+      console.warn('[PrismMac] prism highlight failed:', err)
+    }
+  }
+
+  if (
+    highlightTargets.length > SYNC_HIGHLIGHT_BLOCK_THRESHOLD &&
+    typeof IntersectionObserver !== 'undefined'
+  ) {
+    // Keep off-screen code as plain text until the reader approaches it.
+    highlightObserver = new IntersectionObserver(
+      entries => {
+        const visibleCodeElements = entries
+          .filter(entry => entry.isIntersecting)
+          .map(entry => entry.target)
+
+        visibleCodeElements.forEach(codeEl => {
+          highlightObserver?.unobserve(codeEl)
+          if (codeEl.isConnected) highlightCodeElement(codeEl)
+        })
+        decorateMacCodeBars(container, codeMacBar, visibleCodeElements)
+      },
+      { rootMargin: '300px 0px' }
+    )
+    highlightTargets.forEach(codeEl => highlightObserver.observe(codeEl))
+  } else if (highlightTargets.length > SYNC_HIGHLIGHT_BLOCK_THRESHOLD) {
     // 优先同步高亮前 6 个代码块（首屏及附近），其余分帧增量高亮
     const initialBatch = highlightTargets.slice(
       0,
@@ -1071,14 +1204,8 @@ function renderPrismMac(codeLineNumbers, codeMacBar, prismThemeLoaded) {
     )
     const remaining = highlightTargets.slice(SYNC_HIGHLIGHT_BLOCK_THRESHOLD)
 
-    for (const codeEl of initialBatch) {
-      try {
-        Prism.highlightElement(codeEl)
-      } catch (err) {
-        console.warn('[PrismMac] prism highlight failed:', err)
-      }
-    }
-    decorateMacCodeBars(container, codeMacBar)
+    for (const codeEl of initialBatch) highlightCodeElement(codeEl)
+    decorateMacCodeBars(container, codeMacBar, initialBatch)
 
     let cursor = 0
     const processChunk = deadline => {
@@ -1088,14 +1215,12 @@ function renderPrismMac(codeLineNumbers, codeMacBar, prismThemeLoaded) {
 
       const startTime =
         typeof performance !== 'undefined' ? performance.now() : Date.now()
+      const processedCodeElements = []
       while (cursor < remaining.length) {
         const codeEl = remaining[cursor++]
         if (codeEl?.isConnected) {
-          try {
-            Prism.highlightElement(codeEl)
-          } catch (err) {
-            console.warn('[PrismMac] prism highlight failed:', err)
-          }
+          highlightCodeElement(codeEl)
+          processedCodeElements.push(codeEl)
         }
         const elapsed =
           (typeof performance !== 'undefined'
@@ -1111,7 +1236,7 @@ function renderPrismMac(codeLineNumbers, codeMacBar, prismThemeLoaded) {
         }
       }
 
-      decorateMacCodeBars(container, codeMacBar)
+      decorateMacCodeBars(container, codeMacBar, processedCodeElements)
 
       if (cursor < remaining.length && !cancelled) {
         scheduleNextChunk()
@@ -1127,8 +1252,16 @@ function renderPrismMac(codeLineNumbers, codeMacBar, prismThemeLoaded) {
     }
 
     scheduleNextChunk()
+  } else if (Array.isArray(onlyCodeElements)) {
+    for (const codeEl of highlightTargets) highlightCodeElement(codeEl)
+    decorateMacCodeBars(container, codeMacBar, highlightTargets)
   } else {
     try {
+      if (codeLineNumbers) {
+        highlightTargets.forEach(codeEl =>
+          codeEl.closest('pre.notion-code')?.classList.add('line-numbers')
+        )
+      }
       if (container && typeof Prism.highlightAllUnder === 'function') {
         Prism.highlightAllUnder(container)
       } else {
@@ -1140,12 +1273,13 @@ function renderPrismMac(codeLineNumbers, codeMacBar, prismThemeLoaded) {
     decorateMacCodeBars(container, codeMacBar)
   }
 
-  const stopLineNumbers = codeLineNumbers
+  const stopLineNumbers = codeLineNumbers && !Array.isArray(onlyCodeElements)
     ? setupLineNumberAlignment(prismThemeLoaded)
     : () => {}
 
   return () => {
     cancelled = true
+    highlightObserver?.disconnect()
     if (idleTaskId !== null && typeof window !== 'undefined') {
       window.cancelIdleCallback?.(idleTaskId)
     }
@@ -1153,27 +1287,6 @@ function renderPrismMac(codeLineNumbers, codeMacBar, prismThemeLoaded) {
       clearTimeout(idleTaskTimer)
     }
     stopLineNumbers()
-  }
-}
-
-/**
- * Prism autoloader 异步加载语言包后会重新高亮并重建行号 DOM，
- * 通过 complete 钩子通知当前页面的校准调度器重新计算行高。
- * 钩子全局只注册一次，调度器随页面生命周期增删。
- */
-const lineNumberSchedulers = new Set()
-let prismCompleteHooked = false
-const ensurePrismCompleteHook = () => {
-  if (prismCompleteHooked) return
-  prismCompleteHooked = true
-  try {
-    Prism.hooks.add('complete', env => {
-      if (env?.element?.closest?.('pre.line-numbers')) {
-        lineNumberSchedulers.forEach(schedule => schedule())
-      }
-    })
-  } catch (err) {
-    console.warn('[PrismMac] register complete hook failed:', err)
   }
 }
 
@@ -1261,10 +1374,6 @@ const setupLineNumberAlignment = prismThemeLoaded => {
     window.addEventListener('load', schedule, { once: true })
   }
 
-  // 5. autoloader 异步语言高亮后（Prism complete 钩子）
-  ensurePrismCompleteHook()
-  lineNumberSchedulers.add(schedule)
-
   // 6. 文章容器宽度变化（侧栏挂载、窗口缩放等引起折行变化）
   let resizeObserver = null
   if (typeof ResizeObserver !== 'undefined') {
@@ -1312,7 +1421,6 @@ const setupLineNumberAlignment = prismThemeLoaded => {
     if (batchRafId) {
       cancelAnimationFrame(batchRafId)
     }
-    lineNumberSchedulers.delete(schedule)
     if (resizeObserver) {
       resizeObserver.disconnect()
     }

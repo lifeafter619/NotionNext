@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Link from 'next/link'
 import TanglyMatrixBar from '@/components/TanglyMatrixBar'
 import MicroAuditWidget from '@/components/SeoGeoLab/MicroAuditWidget'
 import LemonOverlayModal from '@/components/Billing/LemonOverlay'
@@ -29,9 +30,9 @@ function PlaybookLessonContent({ lesson, allLessons }) {
       <div className='mx-auto max-w-6xl px-4 py-10 sm:px-6'>
         {/* Breadcrumb */}
         <nav aria-label='面包屑' className='mb-6 flex flex-wrap items-center gap-2 font-mono text-xs text-[#9a968d]'>
-          <a href='/' className='hover:text-[#ff8a5b]'>
+          <Link href='/' className='hover:text-[#ff8a5b]'>
             🔍 SEO &amp; GEO 体检舱
-          </a>
+          </Link>
           <span>/</span>
           <span>{lesson.moduleTitle}</span>
           <span>/</span>
@@ -218,24 +219,24 @@ function PlaybookLessonContent({ lesson, allLessons }) {
                 </div>
                 <div className='mt-4 flex items-center justify-between border-t border-white/10 pt-3 text-xs'>
                   {currentIdx > 0 ? (
-                    <a
+                    <Link
                       href={`/playbook/${allLessons[currentIdx - 1].slug}`}
                       className='text-[#9a968d] hover:text-[#ff8a5b]'>
                       ← 第 {String(allLessons[currentIdx - 1].order).padStart(2, '0')} 讲
-                    </a>
+                    </Link>
                   ) : (
                     <span />
                   )}
                   {currentIdx < allLessons.length - 1 ? (
-                    <a
+                    <Link
                       href={`/playbook/${allLessons[currentIdx + 1].slug}`}
                       className='text-[#ff8a5b] hover:text-[#ff5a1f]'>
                       下一讲 →
-                    </a>
+                    </Link>
                   ) : (
-                    <a href='/' className='text-[#ff8a5b] hover:text-[#ff5a1f]'>
+                    <Link href='/' className='text-[#ff8a5b] hover:text-[#ff5a1f]'>
                       返回体检舱 →
-                    </a>
+                    </Link>
                   )}
                 </div>
               </div>

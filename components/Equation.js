@@ -28,6 +28,7 @@ export const Equation = ({
     <span
       role='button'
       tabIndex={0}
+      aria-label={math}
       className={`notion-equation ${inline ? 'notion-equation-inline' : 'notion-equation-block'}`}>
       <Katex math={math} settings={katexSettings} {...rest} />
     </span>

@@ -55,15 +55,27 @@ describe('document dark mode bootstrap script', () => {
     expect(activationScript).not.toContain('requestAnimationFrame')
   })
 
-  it('activates web fonts only after the window load event', () => {
-    const markup = renderToStaticMarkup(new MyDocument().render())
+  it('activates explicitly configured web fonts only after the window load event', () => {
+    const oldFontUrl = process.env.NEXT_PUBLIC_FONT_URL
 
-    const activationScript = markup
-      .split('<script>')
-      .find(chunk => chunk.includes("getElementById('web-font-css-"))
-    expect(activationScript).toBeDefined()
-    expect(activationScript).toContain("addEventListener('load'")
-    expect(activationScript).toContain('requestIdleCallback')
-    expect(activationScript).not.toContain('requestAnimationFrame')
+    try {
+      process.env.NEXT_PUBLIC_FONT_URL = 'https://example.com/font.css'
+      jest.resetModules()
+      const { default: DocumentWithWebFont } = require('@/pages/_document')
+      const { renderToStaticMarkup: render } = require('react-dom/server.node')
+      const markup = render(new DocumentWithWebFont().render())
+
+      const activationScript = markup
+        .split('<script>')
+        .find(chunk => chunk.includes("getElementById('web-font-css-"))
+      expect(activationScript).toBeDefined()
+      expect(activationScript).toContain("addEventListener('load'")
+      expect(activationScript).toContain('requestIdleCallback')
+      expect(activationScript).not.toContain('requestAnimationFrame')
+    } finally {
+      if (oldFontUrl === undefined) delete process.env.NEXT_PUBLIC_FONT_URL
+      else process.env.NEXT_PUBLIC_FONT_URL = oldFontUrl
+      jest.resetModules()
+    }
   })
 })

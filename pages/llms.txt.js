@@ -1,6 +1,6 @@
 import BLOG from '@/blog.config'
-import { siteConfig } from '@/lib/config'
-import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import playbookData from '@/data/seo-playbook-12.json'
+import { siteConfig, siteConfigBoolean } from '@/lib/config'
 import { buildSitemapLoc, normalizeSitemapBaseUrl } from '@/lib/sitemap-utils'
 
 const MAX_POSTS_IN_LLMS_TXT = 200
@@ -17,15 +17,21 @@ function cleanSingleLine(value, maxLength = 220) {
  * 构建符合 llmstxt.org 规范的 GEO 站点索引文档
  */
 export function buildLlmsTxt({ siteInfo, allPages, NOTION_CONFIG }) {
+  const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
   const link = normalizeSitemapBaseUrl(
-    siteConfig('LINK', siteInfo?.link || BLOG.LINK, NOTION_CONFIG)
+    (siteMode ? process.env.NEXT_PUBLIC_LINK : null) ||
+      siteConfig('LINK', siteInfo?.link || BLOG.LINK, NOTION_CONFIG)
   )
   const title = cleanSingleLine(
-    siteInfo?.title || siteConfig('TITLE', 'NotionNext', NOTION_CONFIG),
+    (siteMode === 'seo' ? 'Tangly SEO & GEO Lab' : siteInfo?.title) ||
+      siteConfig('TITLE', 'NotionNext', NOTION_CONFIG),
     120
   )
   const description = cleanSingleLine(
-    siteInfo?.description || siteConfig('DESCRIPTION', '', NOTION_CONFIG),
+    (siteMode === 'seo'
+      ? 'AI 时代独立站实时体检舱与《2026 SEO & GEO 实战 12 讲》交互式手册。'
+      : siteInfo?.description) ||
+      siteConfig('DESCRIPTION', '', NOTION_CONFIG),
     300
   )
   const author = cleanSingleLine(
@@ -45,10 +51,27 @@ export function buildLlmsTxt({ siteInfo, allPages, NOTION_CONFIG }) {
   if (lang) lines.push(`- Language: ${lang}`)
   if (link) {
     lines.push(`- Sitemap: ${link}/sitemap.xml`)
-    lines.push(`- RSS Feed: ${link}/rss/feed.xml`)
+    if (siteConfigBoolean('ENABLE_RSS', true, NOTION_CONFIG)) {
+      lines.push(`- RSS Feed: ${link}/rss/feed.xml`)
+    }
   }
 
-  const publishedPosts = (Array.isArray(allPages) ? allPages : [])
+  const sourcePages =
+    siteMode === 'seo'
+      ? (Array.isArray(playbookData.lessons) ? playbookData.lessons : []).map(
+          lesson => ({
+            title: lesson.title,
+            slug: `playbook/${lesson.slug}`,
+            status: 'Published',
+            type: 'Page',
+            category: lesson.moduleTitle,
+            tags: lesson.tags,
+            summary: lesson.summary,
+            lastEditedDay: playbookData.updatedAt
+          })
+        )
+      : allPages
+  const publishedPosts = (Array.isArray(sourcePages) ? sourcePages : [])
     .filter(
       post =>
         post?.status === 'Published' &&
@@ -98,15 +121,20 @@ export function buildLlmsTxt({ siteInfo, allPages, NOTION_CONFIG }) {
   return lines.join('\n')
 }
 
-export async function getServerSideProps({ res, locale }) {
-  const from = 'llms.txt'
-  const props = await fetchGlobalAllData({ from, locale })
-  const content = buildLlmsTxt(props || {})
+export async function getServerSideProps({ res }) {
+  const content = buildLlmsTxt({
+    siteInfo: {
+      title: siteConfig('TITLE', 'NotionNext'),
+      description: siteConfig('DESCRIPTION', ''),
+      link: siteConfig('LINK', BLOG.LINK)
+    },
+    allPages: []
+  })
 
   res.setHeader('Content-Type', 'text/plain; charset=utf-8')
   res.setHeader(
     'Cache-Control',
-    'public, max-age=3600, stale-while-revalidate=86400'
+    'public, s-maxage=3600, stale-while-revalidate=86400'
   )
   res.write(content)
   res.end()
