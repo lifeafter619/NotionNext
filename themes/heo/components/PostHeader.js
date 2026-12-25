@@ -126,7 +126,7 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
   return (
     <div
       id='post-bg'
-      className='md:mb-0 -mb-5 w-full h-[32rem] sm:h-[30rem] relative md:flex-shrink-0 overflow-hidden bg-cover bg-center bg-no-repeat z-10'
+      className='md:mb-0 -mb-5 w-full relative md:flex-shrink-0 overflow-hidden bg-cover bg-center bg-no-repeat z-10'
       style={{
         '--heo-post-bg-accent': isDarkMode
           ? 'var(--heo-color-bg-dark)'
@@ -145,7 +145,7 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
       `}</style>
 
       <div
-        className='absolute top-0 w-full h-full py-10 flex justify-center items-center'
+        className='relative w-full pt-20 pb-12 md:min-h-[30rem] md:pt-28 md:pb-20 lg:pt-20 lg:pb-28 flex justify-center items-center'
         style={{ backgroundColor: 'var(--heo-post-bg-accent)' }}>
         {/* 文章背景图 */}
         <div
@@ -153,7 +153,7 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
           style={{
             filter: 'blur(15px)'
           }}
-          className='coverdiv lg:opacity-50 lg:translate-x-96 lg:rotate-12'>
+          className='coverdiv absolute inset-0 lg:opacity-50 lg:translate-x-96 lg:rotate-12'>
           <LazyImage
             id='post-cover'
             priority={true}
@@ -170,14 +170,14 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
         {/* 文章文字描述 */}
         <div
           id='post-info'
-          className='absolute top-40 sm:top-48 z-10 flex flex-col space-y-4 lg:-mt-12 w-full max-w-[86rem] px-5'>
+          className='relative z-10 flex flex-col space-y-2 md:space-y-4 w-full max-w-[86rem] px-5'>
           {/* 分类+标签 */}
           <div className='flex justify-center md:justify-start items-center gap-4'>
             {category && (
               <>
                 <SmartLink
                   href={`/category/${encodeURIComponent(category)}`}
-                  className='mr-4'>
+                  className='min-w-0 [overflow-wrap:anywhere] md:mr-4'>
                   <div className='cursor-pointer text-sm font-bold px-3 py-1 rounded-lg  hover:bg-white text-white bg-blue-500 dark:bg-yellow-500 hover:text-blue-500 duration-200 '>
                     {category}
                   </div>
@@ -207,7 +207,7 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
 
           {/* 文章Title:h1 承担页面主标题(SEO + a11y page-has-heading-one),
               Tailwind preflight 已重置 h1 默认样式,视觉与原 div 一致 */}
-          <h1 className='max-w-5xl mx-auto md:mx-0 font-bold text-2xl sm:text-3xl lg:text-5xl leading-tight md:leading-snug shadow-text-md flex justify-center md:justify-start text-center md:text-left text-white break-words'>
+          <h1 className='w-full max-w-5xl [overflow-wrap:anywhere] mx-auto md:mx-0 font-bold text-2xl sm:text-3xl lg:text-5xl leading-tight md:leading-snug shadow-text-md flex justify-center md:justify-start text-center md:text-left text-white break-words'>
             {siteConfig('POST_TITLE_ICON') && (
               <NotionIcon icon={post.pageIcon} />
             )}
@@ -259,7 +259,7 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
                 defaultValue='18'
                 step='1'
                 aria-label='调节正文字体大小'
-                className='w-20 h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700'
+                className='w-32 h-11 cursor-pointer accent-indigo-600 dark:accent-amber-400 lg:w-20 lg:h-5'
                 onChange={e => {
                   updateArticleFontSize(e.target.value)
                 }}
@@ -274,18 +274,17 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
                   type='text'
                   placeholder='在文中搜索...'
                   aria-label='在文中搜索'
-                  className='w-36 sm:w-32 focus:w-44 max-w-[calc(100vw-3rem)] transition-all duration-300 pl-3 pr-8 py-2 text-xs bg-gray-200 dark:bg-gray-700 rounded-lg outline-none text-gray-900 dark:text-gray-100'
+                  className='w-60 h-11 lg:h-8 lg:w-32 lg:focus:w-44 max-w-[calc(100vw-3rem)] transition-all duration-300 pl-3 pr-12 lg:pr-8 py-2 text-base lg:text-xs bg-gray-200 dark:bg-gray-700 rounded-lg outline-none text-gray-900 dark:text-gray-100'
                   onKeyDown={e => {
                     if (e.key === 'Enter') {
                       searchInArticle(e.target.value)
                     }
                   }}
                 />
-                {/* 24x24 命中区满足 WCAG target-size；图标本身仍为 text-xs */}
                 <button
                   type='button'
                   aria-label='在文中搜索'
-                  className='fa-solid fa-magnifying-glass absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-gray-400 text-xs cursor-pointer'
+                  className='fa-solid fa-magnifying-glass absolute right-0 lg:right-1 top-1/2 -translate-y-1/2 w-11 h-11 lg:w-6 lg:h-6 flex items-center justify-center text-gray-600 dark:text-gray-200 text-sm md:text-xs cursor-pointer'
                   onClick={e => {
                     const input = e.currentTarget.previousElementSibling
                     searchInArticle(input.value)

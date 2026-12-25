@@ -50,7 +50,7 @@ describe('themeRegistry & SSR direct render contracts', () => {
   it('registers every theme directory 1:1 without dynamic template imports', () => {
     const diskThemes = fs
       .readdirSync(path.join(projectRoot, 'themes'), { withFileTypes: true })
-      .filter(entry => entry.isDirectory())
+      .filter(entry => entry.isDirectory() && entry.name !== '__mocks__')
       .map(entry => entry.name)
       .sort()
 

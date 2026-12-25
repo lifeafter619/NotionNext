@@ -3,7 +3,7 @@ jest.mock('@/lib/cache/cache_manager', () => ({
 }))
 
 jest.mock('@/lib/config', () => ({
-  siteConfig: jest.fn((key, fallback) => fallback)
+  siteConfig: jest.fn((key, fallback, config) => config?.[key] ?? fallback)
 }))
 
 jest.mock('notion-utils', () => ({
@@ -79,6 +79,38 @@ const { fetchGlobalAllData, resolvePostProps } = require('@/lib/db/SiteDataApi')
 describe('fetchGlobalAllData cache sanitization', () => {
   beforeEach(() => {
     jest.clearAllMocks()
+  })
+
+  it('rebuilds links from a legacy cache and keeps the notice readable', async () => {
+    const postId = '12345678-1234-1234-1234-123456789abc'
+    const aboutId = '22345678-1234-5678-1234-123456789abc'
+    const post = { id: postId, slug: 'post', href: '/post', type: 'Post', status: 'Published' }
+    const about = { id: aboutId, slug: 'about', href: '/about', type: 'Page', status: 'Published' }
+    getOrSetDataWithCache.mockResolvedValue({
+      NOTION_CONFIG: { THEME: 'editorial', CUSTOM_RIGHT_CLICK_CONTEXT_MENU: false },
+      allPages: [post, about],
+      allNavPages: [post],
+      allLinkPages: [about],
+      notice: {
+        id: 'notice',
+        blockMap: {
+          block: {
+            notice: { value: { id: 'notice', type: 'page', content: ['line'] } },
+            line: { value: { id: 'line', type: 'text', parent_id: 'notice', properties: { title: [['News']] } } }
+          }
+        }
+      }
+    })
+    fetchNotionPageBlocks.mockResolvedValue({
+      block: { [postId]: { value: { id: postId, type: 'page', content: [] } } }
+    })
+    const result = await resolvePostProps({ slug: 'post', locale: 'zh-CN' })
+    expect(result.allNavPages).toEqual([])
+    expect(result.allLinkPages).toEqual([
+      { short_id: '1234-1234-123456789abc', href: '/post' },
+      { short_id: '5678-1234-123456789abc', href: '/about' }
+    ])
+    expect(restoreCompactBlockMapForRender(result.notice.blockMap).block.line.value.properties.title).toEqual([['News']])
   })
 
   it('sanitizes customMenu even when global site data comes from cache', async () => {
@@ -459,7 +491,7 @@ describe('fetchGlobalAllData cache sanitization', () => {
     expect(result.post.toc).toBeUndefined()
   })
 
-  it('trims article page lists to fields needed by detail layout', async () => {
+  it('trims HEO article page lists to fields needed by detail layout', async () => {
     const postId = '12345678-1234-1234-1234-123456789abc'
     const heavyCover =
       'https://www.notion.so/image/attachment%3Acover.png?table=block&id=12345678-1234-1234-1234-123456789abc&width=1080&cache=v2'
@@ -483,7 +515,7 @@ describe('fetchGlobalAllData cache sanitization', () => {
       }
     }
     getOrSetDataWithCache.mockResolvedValue({
-      NOTION_CONFIG: {},
+      NOTION_CONFIG: { THEME: 'heo' },
       siteInfo: {},
       notice: null,
       allPages: [

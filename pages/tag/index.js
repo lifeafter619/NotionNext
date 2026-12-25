@@ -5,6 +5,16 @@ import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { DynamicLayout } from '@/themes/theme'
 import { useRouter } from 'next/router'
 
+const TAG_PREVIEW_POST_FIELDS = [
+  'id',
+  'title',
+  'href',
+  'summary',
+  'createdTime',
+  'category',
+  'pageCoverThumbnail'
+]
+
 /**
  * 标签首页
  * @param {*} props
@@ -21,6 +31,10 @@ export async function getStaticProps(req) {
 
   const from = 'tag-index-props'
   const props = await fetchGlobalAllData({ from, locale })
+  props.tagPreviewPostsByTag = getTagPreviewPostsByTag({
+    allPages: props.allPages,
+    tagOptions: props.tagOptions
+  })
   delete props.allPages
   prunePagePropsForRoute(props, { route: 'tag-index' })
   return {
@@ -36,3 +50,32 @@ export async function getStaticProps(req) {
 }
 
 export default TagIndex
+
+export function getTagPreviewPostsByTag({ allPages, tagOptions }) {
+  if (!Array.isArray(allPages) || !Array.isArray(tagOptions)) return {}
+
+  const publishedPosts = allPages.filter(
+    page => page?.type === 'Post' && page?.status === 'Published'
+  )
+
+  return tagOptions.reduce((previews, tag) => {
+    const tagName = tag?.name
+    if (!tagName) return previews
+
+    previews[tagName] = publishedPosts
+      .filter(post => Array.isArray(post.tags) && post.tags.includes(tagName))
+      .slice(0, 8)
+      .map(pickTagPreviewPostFields)
+    return previews
+  }, {})
+}
+
+function pickTagPreviewPostFields(post) {
+  const picked = {}
+  TAG_PREVIEW_POST_FIELDS.forEach(field => {
+    if (post[field] !== undefined) {
+      picked[field] = post[field]
+    }
+  })
+  return picked
+}

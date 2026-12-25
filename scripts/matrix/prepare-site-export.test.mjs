@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  buildCommercialSitemapUrls,
   buildAdsTxt,
   buildCloudflareRedirectsForStarter,
   buildLlmsTxt,
@@ -19,6 +20,49 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(__dirname, '../..')
+
+test('export robots leaves parameter noindex signals crawlable and declares the sitemap', () => {
+  const robots = buildRobotsTxt('https://starter.tangly1024.com')
+
+  assert.match(robots, /User-agent: OAI-SearchBot/)
+  assert.match(robots, /User-agent: PerplexityBot/)
+  assert.match(robots, /User-agent: Claude-SearchBot/)
+  assert.match(robots, /Disallow: \/api\//)
+  assert.doesNotMatch(robots, /Disallow: .*\?theme=/i)
+  assert.doesNotMatch(robots, /Disallow: .*keyword=/i)
+  assert.doesNotMatch(robots, /Disallow: \/orders\/lookup/)
+  assert.match(robots, /Sitemap: https:\/\/starter\.tangly1024\.com\/sitemap\.xml/)
+  assert.match(robots, /# LLMs: https:\/\/starter\.tangly1024\.com\/llms\.txt/)
+})
+
+test('commercial sitemaps only list indexable landing and lesson pages', () => {
+  const seoUrls = buildCommercialSitemapUrls(
+    'seo',
+    'https://seo.example.com/',
+    [{ slug: 'lesson-one' }],
+    '2026-12-24',
+    '2026-12-12'
+  )
+  const starterUrls = buildCommercialSitemapUrls(
+    'starter',
+    'https://starter.example.com',
+    [],
+    '2026-12-23'
+  )
+
+  assert.deepEqual(seoUrls.map(({ loc }) => loc), [
+    'https://seo.example.com',
+    'https://seo.example.com/playbook/lesson-one'
+  ])
+  assert.deepEqual(seoUrls.map(({ lastmod }) => lastmod), [
+    '2026-12-24',
+    '2026-12-12'
+  ])
+  assert.deepEqual(starterUrls.map(({ loc }) => loc), [
+    'https://starter.example.com'
+  ])
+  assert.equal(buildCommercialSitemapUrls('blog', 'https://blog.example.com', [], '2026-12-23'), null)
+})
 
 test('opt-in security headers & custom redirects produce nothing when unset', () => {
   assert.deepEqual(parseCustomRedirects(''), [])
@@ -131,7 +175,7 @@ test('home mode emits independent robots.txt and llms.txt pointing to www.tangly
   assert.doesNotMatch(llms, /Blog Matrix/i)
 })
 
-test('starter mode emits legacy 301 redirects and trailing-slash sitemap entries', () => {
+test('starter mode emits legacy redirects and lists only indexable local pages', () => {
   const redirects = buildCloudflareRedirectsForStarter()
   assert.match(redirects, /\/diagnosis \/#diagnosis 301/)
   assert.match(redirects, /\/diagnosis\/\* \/#diagnosis 301/)
@@ -149,10 +193,10 @@ test('starter mode emits legacy 301 redirects and trailing-slash sitemap entries
     })
     assert.equal(res.skipped, false)
     const sitemap = fs.readFileSync(path.join(outDir, 'sitemap.xml'), 'utf8')
-    assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/<\/loc>/)
-    assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/terms\/<\/loc>/)
-    assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/privacy\/<\/loc>/)
-    assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/refunds\/<\/loc>/)
+    assert.deepEqual(
+      Array.from(sitemap.matchAll(/<loc>(.*?)<\/loc>/g), match => match[1]),
+      ['https://starter.tangly1024.com']
+    )
     assert.doesNotMatch(sitemap, /\/orders\/lookup/)
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true })

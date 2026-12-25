@@ -1,8 +1,9 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
-import { cleanPostSummaries, fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
 import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { isBrowser } from '@/lib/utils'
+import { cleanPostListForClient } from '@/lib/utils/clientPost'
 import { formatDateFmt } from '@/lib/utils/formatDate'
 import { DynamicLayout } from '@/themes/theme'
 import { useEffect } from 'react'
@@ -70,7 +71,7 @@ export async function getStaticProps({ locale }) {
   })
 
   Object.keys(archivePosts).forEach(date => {
-    archivePosts[date] = cleanPostSummaries(archivePosts[date])
+    archivePosts[date] = cleanPostListForClient(archivePosts[date])
   })
 
   props.archivePosts = archivePosts
@@ -79,7 +80,7 @@ export async function getStaticProps({ locale }) {
     themeSwitchEnabled ||
     ['claude', 'typography', 'starter', 'proxio'].includes(activeTheme)
   ) {
-    props.posts = cleanPostSummaries(allPublishedPosts)
+    props.posts = cleanPostListForClient(allPublishedPosts)
   } else {
     delete props.posts
   }

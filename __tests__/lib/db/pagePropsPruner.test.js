@@ -44,7 +44,8 @@ jest.mock('@/lib/plugins/mailEncrypt', () => ({
   encryptEmail: value => value
 }))
 
-import { cleanCustomMenus, getLinkPages, getNavPages } from '@/lib/db/SiteDataApi'
+import { cleanMenuItemsForClient } from '@/lib/utils/clientPost'
+import { getLinkPages, getNavPages } from '@/lib/db/SiteDataApi'
 import { parseConfigFromPage } from '@/lib/db/notion/getNotionConfig'
 import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 
@@ -168,7 +169,7 @@ describe('payload slimming contracts', () => {
   })
 
   it('recursively strips bulky fields from customMenu and subMenus', () => {
-    const cleaned = cleanCustomMenus([
+    const cleaned = cleanMenuItemsForClient([
       {
         id: 'menu-1',
         title: 'Guide',
@@ -192,11 +193,13 @@ describe('payload slimming contracts', () => {
 
     expect(cleaned).toEqual([
       {
+        id: 'menu-1',
         title: 'Guide',
         href: '/guide',
         show: true,
         subMenus: [
           {
+            id: 'sub-1',
             title: 'Sub',
             href: '/sub',
             icon: 'fas fa-book'
@@ -205,14 +208,14 @@ describe('payload slimming contracts', () => {
       }
     ])
 
-    const withNestedChildren = cleanCustomMenus([
+    const withNestedChildren = cleanMenuItemsForClient([
       {
         title: 'Root',
         href: '/root',
         children: [{ password: 'secret', pageCover: 'huge' }]
       }
     ])
-    expect(withNestedChildren[0]).not.toHaveProperty('children')
+    expect(withNestedChildren[0].children).toEqual([{}])
   })
 
   it('prunes editorial index across 280 posts cleanly and removes nav from inner pages', () => {
@@ -367,7 +370,10 @@ describe('payload slimming contracts', () => {
     expect(game.allNavPages[0].ext).toEqual({ video: 'https://v.example.com/a.mp4' })
     expect(game.allNavPages[1]).not.toHaveProperty('ext')
 
-    const heo = { NOTION_CONFIG: { THEME: 'heo' }, allNavPages: baseNav }
+    const heo = {
+      NOTION_CONFIG: { THEME: 'heo', HEO_HERO_RECOMMEND_POST_TAG: '推荐' },
+      allNavPages: baseNav
+    }
     prunePagePropsForRoute(heo, { route: 'index' })
     expect(heo.allNavPages).toHaveLength(12)
     expect(heo.allNavPages[0]).toEqual({ slug: 'post-0' })

@@ -2,10 +2,12 @@ import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import { getPwaConfig, resolvePwaThemeColors } from '@/lib/pwa'
 import { createSiteUrl, normalizeSiteUrl } from '@/lib/sitemap-utils'
-import { isHttpLink, loadExternalResource } from '@/lib/utils'
+import { isHttpLink } from '@/lib/utils'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
-import { useEffect } from 'react'
+
+export const serializeStructuredData = data =>
+  JSON.stringify(data).replace(/</g, '\\u003c')
 
 const resolveBrandSiteInfo = (siteInfo, siteMode) => {
   if (siteMode === 'seo') {
@@ -40,6 +42,13 @@ const SEO = props => {
       siteConfig('LINK', siteInfo?.link, NOTION_CONFIG)
   )
   const SUB_PATH = siteConfig('SUB_PATH', '')
+  const rssSubPath = String(SUB_PATH || '')
+    .trim()
+    .replace(/^\/+|\/+$/g, '')
+  const rssUrl = createSiteUrl(
+    rssSubPath ? `${LINK}/${rssSubPath}` : LINK,
+    'rss/feed.xml'
+  )
   let url = PATH?.length ? createSiteUrl(LINK, SUB_PATH) || LINK : LINK
   let image
   const router = useRouter()
@@ -48,36 +57,10 @@ const SEO = props => {
   const activeTheme = globalState.theme
   const themeConfig = globalState.THEME_CONFIG
   const meta = getSEOMeta(props, router, globalState.locale)
+  // 字体 CSS 由 _document.js 以 preload + requestIdleCallback 方式加载；
+  // 此处仅探测 Google Fonts 以按需输出 dns-prefetch / preconnect 提示
   const webFontUrl = siteConfig('FONT_URL')
-  const hasWebFontUrl = Array.isArray(webFontUrl)
-    ? webFontUrl.filter(Boolean).length > 0
-    : Boolean(webFontUrl)
   const hasGoogleFontsUrl = containsGoogleFontsUrl(webFontUrl)
-
-  useEffect(() => {
-    if (!hasWebFontUrl) return
-
-    const timeoutId = window.setTimeout(() => {
-      // 使用WebFontLoader字体加载
-      loadExternalResource(
-        'https://cdnjs.cloudflare.com/ajax/libs/webfont/1.6.28/webfontloader.js',
-        'js'
-      ).then(url => {
-        const WebFont = window?.WebFont
-        if (WebFont) {
-          // console.log('LoadWebFont', webFontUrl)
-          WebFont.load({
-            custom: {
-              // families: ['"LXGW WenKai"'],
-              urls: webFontUrl
-            }
-          })
-        }
-      })
-    }, 1500)
-
-    return () => window.clearTimeout(timeoutId)
-  }, [hasWebFontUrl, webFontUrl])
 
   // SEO关键词
   const KEYWORDS = siteConfig('KEYWORDS')
@@ -92,28 +75,28 @@ const SEO = props => {
   }
   const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
   const isStandaloneCommercialMode = siteMode === 'seo' || siteMode === 'starter'
+  const ENABLE_RSS = !isStandaloneCommercialMode && siteConfig('ENABLE_RSS')
   const resolvedSiteInfo = resolveBrandSiteInfo(siteInfo, siteMode)
   const canonicalUrl = String(url || LINK).split('#')[0].split('?')[0].replace(/\/+$/, '') || LINK
+  const routerSearchParams = new URL(
+    String(router?.asPath || '/'),
+    'https://notionnext.local'
+  ).searchParams
+  const routerQuery = router?.query || {}
   const hasThemeQueryParam =
-    Boolean(router?.query?.theme) || /[?&]theme=/i.test(String(router?.asPath || ''))
-  const robotsContent = hasThemeQueryParam
+    Object.prototype.hasOwnProperty.call(routerQuery, 'theme') ||
+    routerSearchParams.has('theme')
+  const hasKeywordQueryParam =
+    Object.prototype.hasOwnProperty.call(routerQuery, 'keyword') ||
+    routerSearchParams.has('keyword')
+  const robotsContent = hasThemeQueryParam || hasKeywordQueryParam
     ? 'noindex, follow'
     : meta?.robots || 'follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
   const TITLE = resolvedSiteInfo?.title || siteConfig('TITLE')
   const title = meta?.title || TITLE
   const description = meta?.description || `${resolvedSiteInfo?.description || ''}`
   const type = meta?.type === 'Post' ? 'article' : meta?.type || 'website'
-  const ENABLE_RSS = !isStandaloneCommercialMode && siteConfig('ENABLE_RSS')
-  // 订阅文件的绝对地址，与 lib/utils/rss.js 的静态输出路径保持一致
-  const rssSubPath = String(SUB_PATH || '')
-    .trim()
-    .replace(/^\/+|\/+$/g, '')
-  const rssUrl = createSiteUrl(
-    rssSubPath ? `${LINK}/${rssSubPath}` : LINK,
-    'rss/feed.xml'
-  )
-  const language =
-    router?.locale || siteConfig('LANG', 'zh-CN', NOTION_CONFIG)
+  const language = router?.locale || siteConfig('LANG', 'zh-CN', NOTION_CONFIG)
   const lang = String(language).replace('-', '_') // Facebook OpenGraph 要 zh_CN 這樣的格式才抓得到語言
   const category = Array.isArray(meta?.category)
     ? meta?.category?.[0]
@@ -164,11 +147,6 @@ const SEO = props => {
   )
   const COMMENT_WEBMENTION_AUTH = siteConfig(
     'COMMENT_WEBMENTION_AUTH',
-    null,
-    NOTION_CONFIG
-  )
-  const ANALYTICS_BUSUANZI_ENABLE = siteConfig(
-    'ANALYTICS_BUSUANZI_ENABLE',
     null,
     NOTION_CONFIG
   )
@@ -237,6 +215,15 @@ const SEO = props => {
           href={rssUrl}
         />
       )}
+      {/* GEO: LLM 站内索引发现 */}
+      {LINK && (
+        <link
+          rel='alternate'
+          type='text/plain'
+          title={`${TITLE} LLMs.txt`}
+          href={createSiteUrl(LINK, 'llms.txt')}
+        />
+      )}
       <meta name='keywords' content={keywords} />
       <meta name='description' content={description} />
       <meta name='author' content={AUTHOR} />
@@ -250,7 +237,7 @@ const SEO = props => {
       <meta property='og:locale' content={lang} />
       <meta property='og:title' content={title} />
       <meta property='og:description' content={description} />
-      <meta property='og:url' content={url} />
+      <meta property='og:url' content={canonicalUrl} />
       <meta property='og:image' content={image} />
       <meta property='og:image:width' content='1200' />
       <meta property='og:image:height' content='630' />
@@ -269,7 +256,9 @@ const SEO = props => {
       <meta name='twitter:image' content={image} />
       <meta name='twitter:image:alt' content={title} />
 
-      <link rel='icon' href={BLOG_FAVICON} />
+      {BLOG_FAVICON && BLOG_FAVICON !== favicon && (
+        <link rel='shortcut icon' href={BLOG_FAVICON} />
+      )}
 
       {COMMENT_WEBMENTION_ENABLE && (
         <>
@@ -287,14 +276,14 @@ const SEO = props => {
         </>
       )}
 
-      {ANALYTICS_BUSUANZI_ENABLE && (
-        <meta name='referrer' content='no-referrer-when-downgrade' />
-      )}
       {/* 文章特定元数据 */}
       {meta?.type === 'Post' && (
         <>
           {meta.publishTime && (
-            <meta property='article:published_time' content={meta.publishTime} />
+            <meta
+              property='article:published_time'
+              content={meta.publishTime}
+            />
           )}
           {meta.modifiedTime && (
             <meta
@@ -315,11 +304,28 @@ const SEO = props => {
       <script
         type='application/ld+json'
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(
-            generateStructuredData(meta, siteInfo, canonicalUrl, image, AUTHOR, LINK)
+          __html: serializeStructuredData(
+            generateStructuredData(
+              { ...meta, language },
+              siteInfo,
+              canonicalUrl,
+              image,
+              AUTHOR,
+              LINK
+            )
           )
         }}
       />
+      {meta?.type === 'Post' && (
+        <script
+          type='application/ld+json'
+          dangerouslySetInnerHTML={{
+            __html: serializeStructuredData(
+              generateBreadcrumbStructuredData(meta, TITLE, canonicalUrl, LINK)
+            )
+          }}
+        />
+      )}
 
       {/* DNS预取和预连接 */}
       {hasGoogleFontsUrl && (
@@ -367,9 +373,11 @@ export const generateStructuredData = (
     name: brandTitle,
     description: brandDescription,
     url: siteUrl,
+    ...(meta?.language ? { inLanguage: meta.language } : {}),
     author: {
       '@type': 'Person',
-      name: author
+      name: author,
+      ...(siteUrl ? { url: siteUrl } : {})
     },
     publisher: {
       '@type': 'Organization',
@@ -378,11 +386,22 @@ export const generateStructuredData = (
         '@type': 'ImageObject',
         url: getAbsoluteImageUrl(siteInfo?.icon, siteUrl)
       }
-    }
+    },
+    ...(siteUrl
+      ? {
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: `${normalizeSiteUrl(siteUrl)}/search?s={search_term_string}`,
+            'query-input': 'required name=search_term_string'
+          }
+        }
+      : {})
   }
 
   // 如果是文章页面，添加文章结构化数据
   if (meta?.type === 'Post') {
+    const wordCount = Number(meta?.wordCount)
+    const readTime = Number(meta?.readTime)
     return {
       '@context': 'https://schema.org',
       '@type': 'BlogPosting',
@@ -390,11 +409,14 @@ export const generateStructuredData = (
       description: meta.description,
       image: image,
       url: url,
+      ...(meta?.language ? { inLanguage: meta.language } : {}),
+      isAccessibleForFree: meta?.passwordProtected !== true,
       datePublished: meta.publishTime,
       dateModified: meta.modifiedTime || meta.publishTime,
       author: {
         '@type': 'Person',
-        name: author
+        name: author,
+        ...(siteUrl ? { url: siteUrl } : {})
       },
       publisher: {
         '@type': 'Organization',
@@ -409,11 +431,63 @@ export const generateStructuredData = (
         '@id': url
       },
       keywords: meta.tags?.join(', '),
-      articleSection: meta.category
+      articleSection: meta.category,
+      ...(Number.isFinite(wordCount) && wordCount > 0 ? { wordCount } : {}),
+      ...(Number.isFinite(readTime) && readTime > 0
+        ? { timeRequired: `PT${Math.max(1, Math.round(readTime))}M` }
+        : {})
     }
   }
 
   return baseData
+}
+
+/**
+ * 生成文章面包屑结构化数据（SEO 富摘要 + GEO 层级语义）
+ */
+export const generateBreadcrumbStructuredData = (
+  meta,
+  siteTitle,
+  articleUrl,
+  siteUrl
+) => {
+  const normalizedSiteUrl = normalizeSiteUrl(siteUrl)
+  const items = [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: siteTitle || 'Home',
+      item: normalizedSiteUrl
+    }
+  ]
+
+  const category = Array.isArray(meta?.category)
+    ? meta.category[0]
+    : meta?.category
+  if (category) {
+    items.push({
+      '@type': 'ListItem',
+      position: items.length + 1,
+      name: category,
+      item: createSiteUrl(
+        normalizedSiteUrl,
+        `category/${encodeURIComponent(category)}`
+      )
+    })
+  }
+
+  items.push({
+    '@type': 'ListItem',
+    position: items.length + 1,
+    name: meta?.title || articleUrl,
+    item: articleUrl
+  })
+
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items
+  }
 }
 
 const containsGoogleFontsUrl = fontUrl => {
@@ -456,7 +530,7 @@ const getIsoTime = value => {
  */
 const getSEOMeta = (props, router, locale) => {
   const { post, siteInfo, tag, category, page } = props
-  const keyword = router?.query?.s
+  const keyword = router?.query?.keyword || router?.query?.s
 
   const TITLE = siteConfig('TITLE')
   switch (router.route) {
@@ -537,6 +611,7 @@ const getSEOMeta = (props, router, locale) => {
         description: `${siteInfo?.description}`,
         image: `${siteInfo?.pageCover}`,
         slug: 'search',
+        robots: 'noindex, follow',
         type: 'website'
       }
     case '/search/[keyword]':
@@ -546,6 +621,7 @@ const getSEOMeta = (props, router, locale) => {
         description: TITLE,
         image: `${siteInfo?.pageCover}`,
         slug: 'search/' + (keyword || ''),
+        robots: 'noindex, follow',
         type: 'website'
       }
     case '/playbook/[slug]':
@@ -624,9 +700,11 @@ const getSEOMeta = (props, router, locale) => {
         tags: post?.tags,
         publishDay: post?.publishDay,
         lastEditedDay: post?.lastEditedDay,
+        wordCount: post?.wordCount,
+        readTime: post?.readTime,
+        passwordProtected: Boolean(post?.password),
         publishTime:
-          getIsoTime(post?.publishDate) ||
-          getIsoTime(post?.date?.start_date),
+          getIsoTime(post?.publishDate) || getIsoTime(post?.date?.start_date),
         modifiedTime: getIsoTime(post?.lastEditedTime || post?.lastEditedDate)
       }
   }

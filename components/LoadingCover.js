@@ -54,7 +54,7 @@ export default function LoadingCover() {
     <div
       id='loading-cover'
       className='loading-cover-chip pointer-events-none fixed left-1/2 top-24 z-50 -translate-x-1/2'>
-      <style global>
+      <style jsx global>
         {`
           .loading-cover-chip {
             animation: loading-cover-in 0.25s ease-out;

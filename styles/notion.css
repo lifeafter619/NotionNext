@@ -1518,6 +1518,11 @@ code[class*='language-'] {
 }
 
 .notion-equation-inline {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  vertical-align: middle;
+  overscroll-behavior-x: contain;
   -webkit-user-select: all;
   -moz-user-select: all;
   user-select: all;

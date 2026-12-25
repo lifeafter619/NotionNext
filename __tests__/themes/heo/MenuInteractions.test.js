@@ -53,6 +53,8 @@ describe('HEO menu keyboard and submenu behavior', () => {
     const trigger = screen.getByRole('button', { name: 'Documentation' })
     const childLink = container.querySelector('a[href="/docs/start"]')
 
+    expect(trigger).toHaveClass('min-h-11')
+    expect(childLink).toHaveClass('flex', 'min-h-11')
     expect(childLink).toHaveTextContent('Getting started')
     expect(childLink).toHaveAttribute('tabindex', '-1')
     expect(screen.queryByText('Hidden draft')).not.toBeInTheDocument()

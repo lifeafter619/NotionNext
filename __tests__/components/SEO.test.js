@@ -31,6 +31,7 @@ const baseSiteConfig = {
   AUTHOR: 'Example Author',
   BACKGROUND_DARK: '#ffffff',
   BLOG_FAVICON: '/favicon.ico',
+  ENABLE_RSS: true,
   FONT_URL: '',
   KEYWORDS: 'notion,next',
   LANG: 'en-US',

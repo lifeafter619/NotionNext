@@ -26,6 +26,15 @@ describe('404 page props', () => {
     jest.clearAllMocks()
   })
 
+  it.each(['photo', 'movie'])('keeps only archive dates for %s', async theme => {
+    fetchGlobalAllData.mockResolvedValue({
+      NOTION_CONFIG: { THEME: theme, THEME_SWITCH: false },
+      allNavPages: [{ slug: 'post', publishDate: 123, summary: 'unused' }]
+    })
+    const { props } = await getStaticProps({ locale: 'zh-CN' })
+    expect(props.allNavPages).toEqual([{ publishDate: 123 }])
+  })
+
   it('does not send full post indexes to the client', async () => {
     const latestPosts = [
       {
@@ -54,7 +63,7 @@ describe('404 page props', () => {
     })
     expect(cleanPostSummaries).toHaveBeenCalledWith(latestPosts)
     expect(result.props.allPages).toBeUndefined()
-    expect(result.props.allNavPages).toBeUndefined()
+    expect(result.props.allNavPages).toEqual([])
     expect(result.props.allLinkPages).toBeUndefined()
     expect(result.props.latestPosts).toEqual([
       {

@@ -2,7 +2,6 @@ import { getPublicPostBlockMap } from '@/lib/utils/publicPost'
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import {
-  cleanPostSummaries,
   fetchGlobalAllData,
   getPostBlocks
 } from '@/lib/db/SiteDataApi'
@@ -110,12 +109,10 @@ export async function getStaticProps({ params: { page }, locale }) {
         post.blockMap.block = formatNotionBlock(post.blockMap.block)
       }
     }
-  } else {
-    props.posts = cleanPostSummaries(props.posts)
   }
 
   props.posts = cleanPostListForClient(props.posts, {
-    keepBlockMap: siteConfig('POST_LIST_PREVIEW', false, props?.NOTION_CONFIG)
+    keepBlockMap: postListPreview
   })
   delete props.allPages
   prunePagePropsForRoute(props, { route: 'page' })

@@ -36,6 +36,8 @@ jest.mock('@/themes/theme', () => ({
   applyAppearanceMode: jest.fn((mode, updateDarkMode) =>
     updateDarkMode(mode === 'dark')
   ),
+  resolveActiveTheme: ({ fallbackTheme }) => fallbackTheme,
+  getThemeConfigSync: () => null,
   getThemeConfig: jest.fn(async () => ({})),
   initDarkMode: jest.fn((updateDarkMode, defaultMode, updateMode) => {
     updateDarkMode(false)

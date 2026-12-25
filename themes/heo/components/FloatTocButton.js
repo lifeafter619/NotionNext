@@ -658,7 +658,7 @@ export default function FloatTocButton(props) {
 
             <div className='flex-1 px-5 overflow-hidden'>
               <Catalog
-                className='!max-h-none h-full'
+                className='!max-h-none h-full [&_.catalog-item]:min-h-11'
                 toc={toc}
                 onActiveSectionChange={setActiveSectionId}
                 onItemClick={() => changeTocVisible(false)}

@@ -83,6 +83,15 @@ describe('heo PostHeader article search', () => {
     tagItems: []
   }
 
+  it('lets the mobile cover grow with the title and keeps touch controls tall', () => {
+    const { container } = render(<PostHeader post={post} siteInfo={{}} />)
+    expect(container.querySelector('#post-info')).toHaveClass('relative')
+    expect(screen.getByRole('heading')).toHaveClass('[overflow-wrap:anywhere]')
+    expect(screen.getByRole('slider')).toHaveClass('h-11')
+    expect(screen.getByRole('textbox')).toHaveClass('h-11', 'text-base')
+    expect(screen.getByRole('button')).toHaveClass('h-11', 'w-11')
+  })
+
   it('updates keyword query with shallow client-side routing when pressing Enter', () => {
     const dispatchEventSpy = jest.spyOn(window, 'dispatchEvent')
     render(<PostHeader post={post} siteInfo={{ pageCover: '/cover.jpg' }} />)

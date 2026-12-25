@@ -1,6 +1,8 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
-import { cleanPostSummaries, fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { cleanPostListForClient } from '@/lib/utils/clientPost'
+import { isExport } from '@/lib/utils/buildMode'
 import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { DynamicLayout } from '@/themes/theme'
 
@@ -18,10 +20,10 @@ export async function getStaticProps({ params: { tag }, locale }) {
   const from = 'tag-props'
   const props = await fetchGlobalAllData({ from, locale })
 
-  // 过滤状态
-  props.posts = props.allPages
-    ?.filter(page => page.type === 'Post' && page.status === 'Published')
-    .filter(post => post && post?.tags && post?.tags.includes(tag))
+  // 过滤状态；allPages 缺失时兜底为空列表，避免 fallback 请求期间构建崩溃
+  props.posts = (props.allPages || [])
+    .filter(page => page?.type === 'Post' && page.status === 'Published')
+    .filter(post => Array.isArray(post?.tags) && post.tags.includes(tag))
 
   // 处理文章页数
   props.postCount = props.posts.length
@@ -41,13 +43,13 @@ export async function getStaticProps({ params: { tag }, locale }) {
     )
   }
 
-  props.posts = cleanPostSummaries(props.posts)
+  props.posts = cleanPostListForClient(props.posts)
   props.tag = tag
   delete props.allPages
   prunePagePropsForRoute(props, { route: 'tag' })
   return {
     props,
-    revalidate: process.env.EXPORT
+    revalidate: isExport()
       ? undefined
       : siteConfig(
           'NEXT_REVALIDATE_SECOND',
@@ -66,11 +68,9 @@ function getTagNames(tags) {
   if (!Array.isArray(tags)) {
     return []
   }
-  const tagNames = []
-  tags.forEach(tag => {
-    tagNames.push(tag.name)
-  })
-  return tagNames
+  return tags
+    .map(tag => tag?.name)
+    .filter(name => typeof name === 'string' && name.length > 0)
 }
 
 export async function getStaticPaths() {
@@ -86,7 +86,7 @@ export async function getStaticPaths() {
     paths: tagNames.map(tag => ({
       params: { tag }
     })),
-    fallback: true
+    fallback: isExport() ? false : 'blocking'
   }
 }
 

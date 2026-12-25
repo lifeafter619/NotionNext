@@ -26,12 +26,12 @@ export const MenuItemCollapse = ({ link }) => {
 
   return (
     <>
-      <div className='select-none w-full p-2 border dark:border-gray-600 rounded-lg text-left dark:bg-[var(--heo-color-card-dark)]'>
+      <div className='select-none w-full border dark:border-gray-600 rounded-lg text-left dark:bg-[var(--heo-color-card-dark)]'>
         {!hasSubMenu && (
           <SmartLink
             href={link?.href || '#'}
             target={link?.target}
-            className='font-extralight  flex justify-between pl-2 pr-4 dark:text-gray-200 no-underline tracking-widest'>
+            className='font-extralight flex min-h-11 items-center justify-between px-4 [overflow-wrap:anywhere] dark:text-gray-200 no-underline tracking-widest'>
             <span className=' transition-all items-center duration-200'>
               {link?.icon && <i className={link.icon + ' mr-4'} />}
               {link?.name}
@@ -44,7 +44,7 @@ export const MenuItemCollapse = ({ link }) => {
             aria-expanded={isOpen}
             aria-controls={menuId}
             onClick={toggleOpenSubMenu}
-            className='font-extralight flex w-full items-center justify-between pl-2 pr-4 cursor-pointer dark:text-gray-200 no-underline tracking-widest'>
+            className='font-extralight flex w-full min-h-11 items-center justify-between px-4 [overflow-wrap:anywhere] cursor-pointer dark:text-gray-200 no-underline tracking-widest'>
             <span className='transition-all items-center duration-200'>
               {link?.icon && <i className={link.icon + ' mr-4'} />}
               {link?.name}
@@ -62,12 +62,13 @@ export const MenuItemCollapse = ({ link }) => {
             {subMenus.map((sLink, index) => (
               <div
                 key={sLink.id || sLink.href || index}
-                className='dark:bg-hexo-black-gray dark:text-gray-200 text-left px-3 justify-start bg-gray-50 hover:bg-gray-50 dark:hover:bg-gray-900 tracking-widest transition-all duration-200 py-3 pr-6'>
+                className='dark:bg-hexo-black-gray dark:text-gray-200 text-left bg-gray-50 hover:bg-gray-50 dark:hover:bg-gray-900 tracking-widest transition-all duration-200'>
                 <SmartLink
+                  className='flex min-h-11 items-center py-3 pl-7 pr-6 [overflow-wrap:anywhere]'
                   href={sLink.href}
                   tabIndex={isOpen ? 0 : -1}
                   target={sLink?.target || link?.target}>
-                  <span className='text-sm ml-4 whitespace-nowrap'>
+                  <span className='text-sm min-w-0'>
                     {sLink?.icon && <i className={sLink.icon + ' mr-2'} />}{' '}
                     {sLink.title || sLink.name}
                   </span>

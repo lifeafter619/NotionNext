@@ -1,7 +1,7 @@
 import BLOG, { LAYOUT_MAPPINGS } from '@/blog.config'
-import getConfig from 'next/config'
+import { THEMES } from '@/conf/theme.config'
 import { useRouter } from 'next/router'
-import { getQueryParam, getQueryVariable, isBrowser } from '../lib/utils'
+import { getQueryParam, getQueryVariable } from '../lib/utils'
 import { getLayoutLoading } from './themeLoading'
 import {
   EmptyBaseLayout,
@@ -17,13 +17,7 @@ import {
 
 export { getLayoutLoading, REGISTERED_THEMES }
 
-const runtimeThemes = getConfig()?.publicRuntimeConfig?.THEMES
-export const THEMES =
-  Array.isArray(runtimeThemes) && runtimeThemes.length > 0
-    ? runtimeThemes
-    : REGISTERED_THEMES
-
-let domFixTimer = null
+export { THEMES }
 
 const resolveValidThemeName = themeValue => {
   if (!themeValue || typeof themeValue !== 'string') return null
@@ -54,6 +48,7 @@ const normalizeThemeName = themeValue => {
  * 商业矩阵模式（NEXT_PUBLIC_SITE_MODE 非空）或 THEME_SWITCH 未开启时一律拒绝。
  */
 export const isThemeQueryAllowed = notionConfig => {
+  if (BLOG.THEME_LOCKED) return false
   const envVal = process.env.NEXT_PUBLIC_THEME_SWITCH
   const themeSwitchCfg =
     envVal !== undefined && envVal !== null && envVal !== ''
@@ -81,17 +76,6 @@ export const resolveActiveTheme = ({
     }
   }
   return normalizeThemeName(notionConfig?.THEME || fallbackTheme || BLOG.THEME)
-}
-
-const scheduleFixThemeDOM = (delay = 120) => {
-  if (!isBrowser) return
-  if (domFixTimer) {
-    clearTimeout(domFixTimer)
-  }
-  domFixTimer = setTimeout(() => {
-    fixThemeDOM()
-    domFixTimer = null
-  }, delay)
 }
 
 /**
@@ -185,8 +169,6 @@ export const useLayoutByTheme = ({ layoutName, theme, notionConfig }) => {
     fallbackTheme: theme
   })
 
-  scheduleFixThemeDOM(resolvedTheme === normalizeThemeName(BLOG.THEME) ? 80 : 240)
-
   if (layoutName === 'LayoutIndex' && THEME_INDEX_LOADERS[resolvedTheme]) {
     return THEME_INDEX_LOADERS[resolvedTheme]
   }
@@ -200,92 +182,125 @@ export const useLayoutByTheme = ({ layoutName, theme, notionConfig }) => {
  */
 const getLayoutNameByPath = path => {
   const layoutName = LAYOUT_MAPPINGS[path] || 'LayoutSlug'
+  //   console.log('path-layout',path,layoutName)
   return layoutName
 }
 
+export const APPEARANCE_MODE = Object.freeze({
+  LIGHT: 'light',
+  SYSTEM: 'system',
+  DARK: 'dark'
+})
+
 /**
- * 切换主题时的特殊处理
- * 删除多余的元素
+ * Normalize legacy boolean/auto values into the three supported UI modes.
  */
-const fixThemeDOM = () => {
-  if (isBrowser) {
-    const elements = document.querySelectorAll('[id^="theme-"]')
-    if (elements?.length > 1) {
-      for (let i = 0; i < elements.length - 1; i++) {
-        if (
-          elements[i] &&
-          elements[i].parentNode &&
-          elements[i].parentNode.contains(elements[i])
-        ) {
-          elements[i].parentNode.removeChild(elements[i])
-        }
-      }
-      elements[0]?.scrollIntoView()
+export const normalizeAppearanceMode = (
+  value,
+  fallback = APPEARANCE_MODE.SYSTEM
+) => {
+  if (value === true) return APPEARANCE_MODE.DARK
+  if (value === false) return APPEARANCE_MODE.LIGHT
+
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase()
+    if (normalized === 'true' || normalized === APPEARANCE_MODE.DARK) {
+      return APPEARANCE_MODE.DARK
+    }
+    if (normalized === 'false' || normalized === APPEARANCE_MODE.LIGHT) {
+      return APPEARANCE_MODE.LIGHT
+    }
+    if (normalized === 'auto' || normalized === APPEARANCE_MODE.SYSTEM) {
+      return APPEARANCE_MODE.SYSTEM
     }
   }
+
+  return fallback
 }
 
-/**
- * 初始化主题 , 优先级 query > cookies > systemPrefer
- * @param isDarkMode
- * @param updateDarkMode 更改主题ChangeState函数
- * @description 读取cookie中存的用户主题
- */
-export const initDarkMode = (updateDarkMode, defaultDarkMode) => {
-  // 查看用户设备浏览器是否深色模型
-  let newDarkMode = isPreferDark()
-
-  // 查看localStorage中用户记录的是否深色模式
-  const userDarkMode = loadDarkModeFromLocalStorage()
-  if (userDarkMode) {
-    newDarkMode = userDarkMode === 'dark' || userDarkMode === 'true'
-    saveDarkModeToLocalStorage(newDarkMode) // 用户手动的才保存
-  }
-
-  // 如果站点强制设置默认深色，则优先级改过用
-  if (defaultDarkMode === 'true') {
-    newDarkMode = true
-  }
-
-  // url查询条件中是否深色模式
-  const queryMode = getQueryVariable('mode')
-  if (queryMode) {
-    newDarkMode = queryMode === 'dark'
-  }
-
-  updateDarkMode(newDarkMode)
-  const htmlElement = document.getElementsByTagName('html')[0]
+const applyResolvedDarkMode = (isDarkMode, updateDarkMode) => {
+  const resolved = Boolean(isDarkMode)
+  updateDarkMode(resolved)
+  const htmlElement = document.documentElement
   if (htmlElement) {
-    const mode = newDarkMode ? 'dark' : 'light'
-    htmlElement.classList?.remove(newDarkMode ? 'light' : 'dark')
-    htmlElement.classList?.add(mode)
+    const mode = resolved ? 'dark' : 'light'
+    htmlElement.classList.remove('dark', 'light')
+    htmlElement.classList.add(mode)
     htmlElement.style.colorScheme = mode
   }
-  return newDarkMode
+  return resolved
+}
+
+export const applyAppearanceMode = (appearanceMode, updateDarkMode) => {
+  const normalizedMode = normalizeAppearanceMode(appearanceMode)
+  const isDarkMode =
+    normalizedMode === APPEARANCE_MODE.DARK ||
+    (normalizedMode === APPEARANCE_MODE.SYSTEM && isPreferDark())
+  applyResolvedDarkMode(isDarkMode, updateDarkMode)
+  return normalizedMode
 }
 
 /**
- * 是否优先深色模式， 根据系统深色模式以及当前时间判断
- * @returns {*}
+ * Initialize appearance with query > saved preference > configured default.
+ */
+export const initDarkMode = (
+  updateDarkMode,
+  defaultDarkMode,
+  updateAppearanceMode
+) => {
+  let appearanceMode = normalizeAppearanceMode(defaultDarkMode)
+  const savedMode = loadDarkModeFromLocalStorage()
+  if (savedMode !== null) {
+    appearanceMode = normalizeAppearanceMode(savedMode, appearanceMode)
+  }
+
+  const queryMode = getQueryVariable('mode')
+  if (queryMode) {
+    appearanceMode = normalizeAppearanceMode(queryMode, appearanceMode)
+  }
+
+  const isDarkMode =
+    appearanceMode === APPEARANCE_MODE.DARK ||
+    (appearanceMode === APPEARANCE_MODE.SYSTEM && isPreferDark())
+  applyResolvedDarkMode(isDarkMode, updateDarkMode)
+  updateAppearanceMode?.(appearanceMode)
+  return isDarkMode
+}
+
+/**
+ * Follow operating-system changes while system mode is selected.
+ */
+export const subscribeToSystemAppearance = updateDarkMode => {
+  if (
+    typeof window === 'undefined' ||
+    typeof window.matchMedia !== 'function'
+  ) {
+    return () => {}
+  }
+
+  const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+  const handleChange = event => {
+    applyResolvedDarkMode(Boolean(event.matches), updateDarkMode)
+  }
+
+  if (typeof mediaQuery.addEventListener === 'function') {
+    mediaQuery.addEventListener('change', handleChange)
+    return () => mediaQuery.removeEventListener?.('change', handleChange)
+  }
+
+  mediaQuery.addListener?.(handleChange)
+  return () => mediaQuery.removeListener?.(handleChange)
+}
+
+/**
+ * Whether the operating system currently prefers a dark color scheme.
  */
 export function isPreferDark() {
-  if (BLOG.APPEARANCE === 'dark') {
-    return true
-  }
-  if (BLOG.APPEARANCE === 'auto') {
-    // 系统深色模式或时间是夜间时，强行置为夜间模式
-    const date = new Date()
-    const prefersDarkMode = window.matchMedia(
-      '(prefers-color-scheme: dark)'
-    ).matches
-    return (
-      prefersDarkMode ||
-      (BLOG.APPEARANCE_DARK_TIME &&
-        (date.getHours() >= BLOG.APPEARANCE_DARK_TIME[0] ||
-          date.getHours() < BLOG.APPEARANCE_DARK_TIME[1]))
-    )
-  }
-  return false
+  return Boolean(
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  )
 }
 
 /**
@@ -293,7 +308,11 @@ export function isPreferDark() {
  * @returns {*}
  */
 export const loadDarkModeFromLocalStorage = () => {
-  return localStorage.getItem('darkMode')
+  try {
+    return localStorage.getItem('darkMode')
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -301,5 +320,7 @@ export const loadDarkModeFromLocalStorage = () => {
  * @param newTheme
  */
 export const saveDarkModeToLocalStorage = newTheme => {
-  localStorage.setItem('darkMode', newTheme)
+  try {
+    localStorage.setItem('darkMode', normalizeAppearanceMode(newTheme))
+  } catch {}
 }

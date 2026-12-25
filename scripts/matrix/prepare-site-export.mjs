@@ -152,18 +152,25 @@ export function loadEnvModeAndLink(env = process.env) {
 
 export function buildRobotsTxt(link) {
   return [
-    '# *',
+    '# Default crawler rules',
     'User-agent: *',
     'Allow: /',
-    'Disallow: /*?theme=*',
     'Disallow: /api/',
-    'Disallow: /orders/lookup',
     '',
-    '# Host',
+    '# Search and user-directed AI crawlers',
+    'User-agent: OAI-SearchBot',
+    'User-agent: Bingbot',
+    'User-agent: PerplexityBot',
+    'User-agent: Claude-SearchBot',
+    'User-agent: ChatGPT-User',
+    'User-agent: Perplexity-User',
+    'User-agent: Claude-User',
+    'Allow: /',
+    'Disallow: /api/',
+    '',
     `Host: ${link}`,
-    '',
-    '# Sitemaps',
     `Sitemap: ${link}/sitemap.xml`,
+    `# LLMs: ${link}/llms.txt`,
     ''
   ].join('\n')
 }
@@ -280,6 +287,35 @@ function buildSitemapXml(urls = []) {
   ].join('\n')
 }
 
+export function buildCommercialSitemapUrls(
+  mode,
+  link,
+  lessons,
+  lastmod,
+  contentLastmod = lastmod
+) {
+  if (mode !== 'seo' && mode !== 'starter') return null
+
+  const baseUrl = String(link || '').replace(/\/+$/, '')
+  if (!baseUrl) return []
+
+  const urls = [
+    { loc: baseUrl, lastmod, changefreq: 'daily', priority: '1.0' }
+  ]
+  if (mode === 'seo') {
+    urls.push(
+      ...lessons.map(l => ({
+        loc: `${baseUrl}/playbook/${l.slug}`,
+        lastmod: contentLastmod,
+        changefreq: 'weekly',
+        priority: '0.85'
+      }))
+    )
+  }
+
+  return urls
+}
+
 function isPureAscii(str) {
   return /^[\x21-\x7e]+$/.test(String(str || ''))
 }
@@ -369,10 +405,16 @@ export function runMatrixExportPostProcess({
 
   const { mode, link } = loadEnvModeAndLink(env)
   const playbookPath = path.join(rootDir, 'data', 'seo-playbook-12.json')
-  const lessons = fs.existsSync(playbookPath)
-    ? JSON.parse(fs.readFileSync(playbookPath, 'utf8'))?.lessons || []
+  const playbookData = fs.existsSync(playbookPath)
+    ? JSON.parse(fs.readFileSync(playbookPath, 'utf8'))
+    : {}
+  const lessons = Array.isArray(playbookData?.lessons)
+    ? playbookData.lessons
     : []
   const today = new Date().toISOString().slice(0, 10)
+  const contentLastmod = /^\d{4}-\d{2}-\d{2}$/.test(playbookData?.updatedAt || '')
+    ? playbookData.updatedAt
+    : today
 
   if (mode && link) {
     fs.writeFileSync(path.join(outDir, 'robots.txt'), buildRobotsTxt(link), 'utf8')
@@ -393,26 +435,25 @@ export function runMatrixExportPostProcess({
 
   if (mode === 'seo') {
     removeSitemapShards(outDir)
-    const sitemapUrls = [
-      { loc: `${link}/`, lastmod: today, changefreq: 'daily', priority: '1.0' },
-      ...lessons.map(l => ({
-        loc: `${link}/playbook/${l.slug}`,
-        lastmod: today,
-        changefreq: 'weekly',
-        priority: '0.85'
-      }))
-    ]
+    const sitemapUrls = buildCommercialSitemapUrls(
+      mode,
+      link,
+      lessons,
+      today,
+      contentLastmod
+    )
     fs.writeFileSync(path.join(outDir, 'sitemap.xml'), buildSitemapXml(sitemapUrls), 'utf8')
     const redirectsTxt = mergeCustomRedirectsText(customRedirects, buildCloudflareRedirectsForSeo())
     fs.writeFileSync(path.join(outDir, '_redirects'), redirectsTxt, 'utf8')
   } else if (mode === 'starter') {
     removeSitemapShards(outDir)
-    const sitemapUrls = [
-      { loc: `${link}/`, lastmod: today, changefreq: 'daily', priority: '1.0' },
-      { loc: `${link}/terms/`, lastmod: today, changefreq: 'monthly', priority: '0.5' },
-      { loc: `${link}/privacy/`, lastmod: today, changefreq: 'monthly', priority: '0.5' },
-      { loc: `${link}/refunds/`, lastmod: today, changefreq: 'monthly', priority: '0.5' }
-    ]
+    const sitemapUrls = buildCommercialSitemapUrls(
+      mode,
+      link,
+      lessons,
+      today,
+      contentLastmod
+    )
     fs.writeFileSync(path.join(outDir, 'sitemap.xml'), buildSitemapXml(sitemapUrls), 'utf8')
     const redirectsTxt = mergeCustomRedirectsText(customRedirects, buildCloudflareRedirectsForStarter())
     fs.writeFileSync(path.join(outDir, '_redirects'), redirectsTxt, 'utf8')
