@@ -1,6 +1,7 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { DynamicLayout } from '@/themes/theme'
 import { selectCategoryPreviewPostsForClient } from '@/lib/utils/clientPost'
 
@@ -26,6 +27,7 @@ export async function getStaticProps({ locale }) {
     props.categoryOptions
   )
   delete props.allPages
+  prunePagePropsForRoute(props, { route: 'category-index' })
   return {
     props,
     revalidate: process.env.EXPORT

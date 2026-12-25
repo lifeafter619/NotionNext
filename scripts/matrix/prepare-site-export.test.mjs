@@ -1,56 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
-  buildRobotsTxt,
-  buildCommercialSitemapUrls,
+  buildAdsTxt,
+  buildCloudflareRedirectsForStarter,
   buildLlmsTxt,
+  buildRobotsTxt,
   buildSecurityHeaders,
+  loadEnvModeAndLink,
   mergeCustomRedirectsText,
-  parseCustomRedirects
+  parseCustomRedirects,
+  runMatrixExportPostProcess,
+  shouldRunMatrixPostProcess
 } from './prepare-site-export.mjs'
 
-test('export robots leaves parameter noindex signals crawlable and declares the sitemap', () => {
-  const robots = buildRobotsTxt('https://starter.tangly1024.com')
-
-  assert.match(robots, /User-agent: OAI-SearchBot/)
-  assert.match(robots, /User-agent: PerplexityBot/)
-  assert.match(robots, /User-agent: Claude-SearchBot/)
-  assert.match(robots, /Disallow: \/api\//)
-  assert.doesNotMatch(robots, /Disallow: .*\?theme=/i)
-  assert.doesNotMatch(robots, /Disallow: .*keyword=/i)
-  assert.doesNotMatch(robots, /Disallow: \/orders\/lookup/)
-  assert.match(robots, /Sitemap: https:\/\/starter\.tangly1024\.com\/sitemap\.xml/)
-  assert.match(robots, /# LLMs: https:\/\/starter\.tangly1024\.com\/llms\.txt/)
-})
-
-test('commercial sitemaps only list indexable landing and lesson pages', () => {
-  const seoUrls = buildCommercialSitemapUrls(
-    'seo',
-    'https://seo.example.com/',
-    [{ slug: 'lesson-one' }],
-    '2026-12-24',
-    '2026-12-12'
-  )
-  const starterUrls = buildCommercialSitemapUrls(
-    'starter',
-    'https://starter.example.com',
-    [],
-    '2026-12-23'
-  )
-
-  assert.deepEqual(seoUrls.map(({ loc }) => loc), [
-    'https://seo.example.com',
-    'https://seo.example.com/playbook/lesson-one'
-  ])
-  assert.deepEqual(seoUrls.map(({ lastmod }) => lastmod), [
-    '2026-12-24',
-    '2026-12-12'
-  ])
-  assert.deepEqual(starterUrls.map(({ loc }) => loc), [
-    'https://starter.example.com'
-  ])
-  assert.equal(buildCommercialSitemapUrls('blog', 'https://blog.example.com', [], '2026-12-23'), null)
-})
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const REPO_ROOT = path.resolve(__dirname, '../..')
 
 test('opt-in security headers & custom redirects produce nothing when unset', () => {
   assert.deepEqual(parseCustomRedirects(''), [])
@@ -126,4 +94,88 @@ test('docs llms.txt emits NotionNext manual portal links without blog fallback o
   assert.match(txt, /https:\/\/starter\.tangly1024\.com/)
   assert.doesNotMatch(txt, /Blog Matrix/i)
   assert.doesNotMatch(txt, /Lemon Squeezy/i)
+})
+
+test('opt-in guard skips default open-source export without writing tangly1024.com files', () => {
+  assert.equal(shouldRunMatrixPostProcess({}), false)
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-export-noop-'))
+  const outDir = path.join(tmpRoot, 'out')
+  fs.mkdirSync(outDir, { recursive: true })
+  try {
+    const res = runMatrixExportPostProcess({ rootDir: tmpRoot, outDir, env: {} })
+    assert.equal(res.skipped, true)
+    assert.equal(fs.existsSync(path.join(outDir, 'robots.txt')), false)
+    assert.equal(fs.existsSync(path.join(outDir, 'llms.txt')), false)
+    assert.equal(fs.existsSync(path.join(outDir, 'ads.txt')), false)
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
+  }
+})
+
+test('repository public/ads.txt does not hardcode personal publisher ID', () => {
+  const adsContent = fs.readFileSync(path.join(REPO_ROOT, 'public', 'ads.txt'), 'utf8')
+  assert.doesNotMatch(adsContent, /pub-2708419466378217/)
+})
+
+test('home mode emits independent robots.txt and llms.txt pointing to www.tangly1024.com', () => {
+  const env = { NEXT_PUBLIC_SITE_MODE: 'home' }
+  const { mode, link } = loadEnvModeAndLink(env)
+  assert.equal(mode, 'home')
+  assert.equal(link, 'https://www.tangly1024.com')
+  const robots = buildRobotsTxt(link)
+  assert.match(robots, /Host: https:\/\/www\.tangly1024\.com/)
+  assert.match(robots, /Sitemap: https:\/\/www\.tangly1024\.com\/sitemap\.xml/)
+  assert.doesNotMatch(robots, /blog\.tangly1024\.com/)
+  const llms = buildLlmsTxt(mode, link)
+  assert.match(llms, /Tangly1024/)
+  assert.doesNotMatch(llms, /Blog Matrix/i)
+})
+
+test('starter mode emits legacy 301 redirects and trailing-slash sitemap entries', () => {
+  const redirects = buildCloudflareRedirectsForStarter()
+  assert.match(redirects, /\/diagnosis \/#diagnosis 301/)
+  assert.match(redirects, /\/diagnosis\/\* \/#diagnosis 301/)
+  assert.match(redirects, /\/ai-tools \/#shelf 301/)
+  assert.match(redirects, /\/ai-tools\/\* \/#shelf 301/)
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-export-starter-'))
+  const outDir = path.join(tmpRoot, 'out')
+  fs.mkdirSync(outDir, { recursive: true })
+  try {
+    const res = runMatrixExportPostProcess({
+      rootDir: tmpRoot,
+      outDir,
+      env: { NEXT_PUBLIC_SITE_MODE: 'starter' }
+    })
+    assert.equal(res.skipped, false)
+    const sitemap = fs.readFileSync(path.join(outDir, 'sitemap.xml'), 'utf8')
+    assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/<\/loc>/)
+    assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/terms\/<\/loc>/)
+    assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/privacy\/<\/loc>/)
+    assert.match(sitemap, /<loc>https:\/\/starter\.tangly1024\.com\/refunds\/<\/loc>/)
+    assert.doesNotMatch(sitemap, /\/orders\/lookup/)
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
+  }
+})
+
+test('EXPORT_ADS_TXT writes ads.txt only when explicitly configured', () => {
+  assert.equal(buildAdsTxt({}), '')
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'nn-export-ads-'))
+  const outDir = path.join(tmpRoot, 'out')
+  fs.mkdirSync(outDir, { recursive: true })
+  try {
+    const res = runMatrixExportPostProcess({
+      rootDir: tmpRoot,
+      outDir,
+      env: { EXPORT_ADS_TXT: 'google.com, pub-1234567890123456, DIRECT, f08c47fec0942fa0' }
+    })
+    assert.equal(res.skipped, false)
+    assert.equal(fs.existsSync(path.join(outDir, 'robots.txt')), false)
+    assert.equal(fs.existsSync(path.join(outDir, 'llms.txt')), false)
+    const adsTxt = fs.readFileSync(path.join(outDir, 'ads.txt'), 'utf8')
+    assert.match(adsTxt, /pub-1234567890123456/)
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true })
+  }
 })

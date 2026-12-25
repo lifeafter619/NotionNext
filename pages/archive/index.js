@@ -1,8 +1,8 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
-import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { cleanPostSummaries, fetchGlobalAllData } from '@/lib/db/SiteDataApi'
+import { prunePagePropsForRoute } from '@/lib/db/pagePropsPruner'
 import { isBrowser } from '@/lib/utils'
-import { cleanPostListForClient } from '@/lib/utils/clientPost'
 import { formatDateFmt } from '@/lib/utils/formatDate'
 import { DynamicLayout } from '@/themes/theme'
 import { useEffect } from 'react'
@@ -33,28 +33,28 @@ const ArchiveIndex = props => {
 
 export async function getStaticProps({ locale }) {
   const props = await fetchGlobalAllData({ from: 'archive-index', locale })
+  const activeTheme = String(
+    siteConfig('THEME', BLOG.THEME, props.NOTION_CONFIG) || ''
+  )
+    .split(',')[0]
+    .trim()
+    .toLowerCase()
+  const envThemeSwitch = process.env.NEXT_PUBLIC_THEME_SWITCH
+  const themeSwitchVal =
+    envThemeSwitch !== undefined && envThemeSwitch !== null && envThemeSwitch !== ''
+      ? envThemeSwitch
+      : (props?.NOTION_CONFIG?.THEME_SWITCH ?? BLOG.THEME_SWITCH ?? false)
+  const themeSwitchEnabled =
+    (themeSwitchVal === true || themeSwitchVal === 'true') &&
+    !process.env.NEXT_PUBLIC_SITE_MODE
 
-  // 过滤并清理数据，保留所有字段但修复 undefined 值以避免序列化错误
-  const posts = props.allPages
-    ?.filter(page => page.type === 'Post' && page.status === 'Published')
-    .map(post => {
-      const newPost = { ...post }
-      // 修复可能为 undefined 的字段
-      newPost.summary = newPost.summary || null
-      newPost.password = newPost.password || null
-      newPost.tags = newPost.tags || null
-      newPost.category = newPost.category || null
-      newPost.pageCover = newPost.pageCover || null
-      newPost.pageCoverThumbnail = newPost.pageCoverThumbnail || null
-      newPost.ext = newPost.ext || {}
-      return newPost
-    })
-
+  const allPublishedPosts =
+    props.allPages?.filter(
+      page => page.type === 'Post' && page.status === 'Published'
+    ) || []
   delete props.allPages
 
-  const postsSortByDate = cleanPostListForClient(posts)
-
-  postsSortByDate.sort((a, b) => {
+  const postsSortByDate = [...allPublishedPosts].sort((a, b) => {
     return b?.publishDate - a?.publishDate
   })
 
@@ -69,7 +69,21 @@ export async function getStaticProps({ locale }) {
     }
   })
 
+  Object.keys(archivePosts).forEach(date => {
+    archivePosts[date] = cleanPostSummaries(archivePosts[date])
+  })
+
   props.archivePosts = archivePosts
+  // claude / typography / starter / proxio 的 LayoutArchive 读取 props.posts；其余主题只消费 archivePosts
+  if (
+    themeSwitchEnabled ||
+    ['claude', 'typography', 'starter', 'proxio'].includes(activeTheme)
+  ) {
+    props.posts = cleanPostSummaries(allPublishedPosts)
+  } else {
+    delete props.posts
+  }
+  prunePagePropsForRoute(props, { route: 'archive' })
 
   return {
     props,

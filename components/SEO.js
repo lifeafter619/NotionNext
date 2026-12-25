@@ -2,12 +2,30 @@ import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import { getPwaConfig, resolvePwaThemeColors } from '@/lib/pwa'
 import { createSiteUrl, normalizeSiteUrl } from '@/lib/sitemap-utils'
-import { isHttpLink } from '@/lib/utils'
+import { isHttpLink, loadExternalResource } from '@/lib/utils'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
+import { useEffect } from 'react'
 
-export const serializeStructuredData = data =>
-  JSON.stringify(data).replace(/</g, '\\u003c')
+const resolveBrandSiteInfo = (siteInfo, siteMode) => {
+  if (siteMode === 'seo') {
+    return {
+      ...siteInfo,
+      title: 'Tangly SEO & GEO Lab',
+      description:
+        '30 秒同步检测独立站技术 SEO 漏水点与 ChatGPT/Gemini/Perplexity AI 引用就绪度（GEO），配套《2026 SEO & GEO 实战 12 讲》边学边测。'
+    }
+  }
+  if (siteMode === 'starter') {
+    return {
+      ...siteInfo,
+      title: 'Tangly Launchpad · 一人公司商业工场',
+      description:
+        '3 分钟推演一人公司 MVP 商业闭环与三级定价，严选交付 Tangly OS 商业官网套件、深度 SEO/GEO 体检包与 1v1 架构诊断。'
+    }
+  }
+  return siteInfo
+}
 
 /**
  * 页面的Head头，有用于SEO
@@ -22,14 +40,6 @@ const SEO = props => {
       siteConfig('LINK', siteInfo?.link, NOTION_CONFIG)
   )
   const SUB_PATH = siteConfig('SUB_PATH', '')
-  const ENABLE_RSS = siteConfig('ENABLE_RSS')
-  const rssSubPath = String(SUB_PATH || '')
-    .trim()
-    .replace(/^\/+|\/+$/g, '')
-  const rssUrl = createSiteUrl(
-    rssSubPath ? `${LINK}/${rssSubPath}` : LINK,
-    'rss/feed.xml'
-  )
   let url = PATH?.length ? createSiteUrl(LINK, SUB_PATH) || LINK : LINK
   let image
   const router = useRouter()
@@ -38,10 +48,36 @@ const SEO = props => {
   const activeTheme = globalState.theme
   const themeConfig = globalState.THEME_CONFIG
   const meta = getSEOMeta(props, router, globalState.locale)
-  // 字体 CSS 由 _document.js 以 preload + requestIdleCallback 方式加载；
-  // 此处仅探测 Google Fonts 以按需输出 dns-prefetch / preconnect 提示
   const webFontUrl = siteConfig('FONT_URL')
+  const hasWebFontUrl = Array.isArray(webFontUrl)
+    ? webFontUrl.filter(Boolean).length > 0
+    : Boolean(webFontUrl)
   const hasGoogleFontsUrl = containsGoogleFontsUrl(webFontUrl)
+
+  useEffect(() => {
+    if (!hasWebFontUrl) return
+
+    const timeoutId = window.setTimeout(() => {
+      // 使用WebFontLoader字体加载
+      loadExternalResource(
+        'https://cdnjs.cloudflare.com/ajax/libs/webfont/1.6.28/webfontloader.js',
+        'js'
+      ).then(url => {
+        const WebFont = window?.WebFont
+        if (WebFont) {
+          // console.log('LoadWebFont', webFontUrl)
+          WebFont.load({
+            custom: {
+              // families: ['"LXGW WenKai"'],
+              urls: webFontUrl
+            }
+          })
+        }
+      })
+    }, 1500)
+
+    return () => window.clearTimeout(timeoutId)
+  }, [hasWebFontUrl, webFontUrl])
 
   // SEO关键词
   const KEYWORDS = siteConfig('KEYWORDS')
@@ -55,42 +91,29 @@ const SEO = props => {
     image = getAbsoluteImageUrl(meta.image || '/bg_image.jpg', LINK)
   }
   const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
-  const resolvedSiteInfo =
-    siteMode === 'seo'
-      ? {
-          ...siteInfo,
-          title: 'Tangly SEO & GEO Lab',
-          description:
-            '30 秒同步检测独立站技术 SEO 漏水点与 ChatGPT/Gemini/Perplexity AI 引用就绪度（GEO），配套《2026 SEO & GEO 实战 12 讲》边学边测。'
-        }
-      : siteMode === 'starter'
-        ? {
-            ...siteInfo,
-            title: 'Tangly Launchpad · 一人公司商业工场',
-            description:
-              '3 分钟推演一人公司 MVP 商业闭环与三级定价，严选交付 Tangly OS 商业官网套件、深度 SEO/GEO 体检包与 1v1 架构诊断。'
-          }
-        : siteInfo
+  const isStandaloneCommercialMode = siteMode === 'seo' || siteMode === 'starter'
+  const resolvedSiteInfo = resolveBrandSiteInfo(siteInfo, siteMode)
   const canonicalUrl = String(url || LINK).split('#')[0].split('?')[0].replace(/\/+$/, '') || LINK
-  const routerSearchParams = new URL(
-    String(router?.asPath || '/'),
-    'https://notionnext.local'
-  ).searchParams
-  const routerQuery = router?.query || {}
   const hasThemeQueryParam =
-    Object.prototype.hasOwnProperty.call(routerQuery, 'theme') ||
-    routerSearchParams.has('theme')
-  const hasKeywordQueryParam =
-    Object.prototype.hasOwnProperty.call(routerQuery, 'keyword') ||
-    routerSearchParams.has('keyword')
-  const robotsContent = hasThemeQueryParam || hasKeywordQueryParam
+    Boolean(router?.query?.theme) || /[?&]theme=/i.test(String(router?.asPath || ''))
+  const robotsContent = hasThemeQueryParam
     ? 'noindex, follow'
     : meta?.robots || 'follow, index, max-snippet:-1, max-image-preview:large, max-video-preview:-1'
   const TITLE = resolvedSiteInfo?.title || siteConfig('TITLE')
   const title = meta?.title || TITLE
   const description = meta?.description || `${resolvedSiteInfo?.description || ''}`
   const type = meta?.type === 'Post' ? 'article' : meta?.type || 'website'
-  const language = router?.locale || siteConfig('LANG', 'zh-CN', NOTION_CONFIG)
+  const ENABLE_RSS = !isStandaloneCommercialMode && siteConfig('ENABLE_RSS')
+  // 订阅文件的绝对地址，与 lib/utils/rss.js 的静态输出路径保持一致
+  const rssSubPath = String(SUB_PATH || '')
+    .trim()
+    .replace(/^\/+|\/+$/g, '')
+  const rssUrl = createSiteUrl(
+    rssSubPath ? `${LINK}/${rssSubPath}` : LINK,
+    'rss/feed.xml'
+  )
+  const language =
+    router?.locale || siteConfig('LANG', 'zh-CN', NOTION_CONFIG)
   const lang = String(language).replace('-', '_') // Facebook OpenGraph 要 zh_CN 這樣的格式才抓得到語言
   const category = Array.isArray(meta?.category)
     ? meta?.category?.[0]
@@ -141,6 +164,11 @@ const SEO = props => {
   )
   const COMMENT_WEBMENTION_AUTH = siteConfig(
     'COMMENT_WEBMENTION_AUTH',
+    null,
+    NOTION_CONFIG
+  )
+  const ANALYTICS_BUSUANZI_ENABLE = siteConfig(
+    'ANALYTICS_BUSUANZI_ENABLE',
     null,
     NOTION_CONFIG
   )
@@ -199,7 +227,7 @@ const SEO = props => {
       )}
 
       {/* 基础SEO元数据 */}
-      <link rel='canonical' href={canonicalUrl} />
+      {router.route !== '/404' && <link rel='canonical' href={canonicalUrl} />}
       {/* RSS 自动发现：浏览器地址栏与阅读器依赖此声明 */}
       {ENABLE_RSS && rssUrl && (
         <link
@@ -207,15 +235,6 @@ const SEO = props => {
           type='application/rss+xml'
           title={`${TITLE} RSS`}
           href={rssUrl}
-        />
-      )}
-      {/* GEO: LLM 站内索引发现 */}
-      {LINK && (
-        <link
-          rel='alternate'
-          type='text/plain'
-          title={`${TITLE} LLMs.txt`}
-          href={createSiteUrl(LINK, 'llms.txt')}
         />
       )}
       <meta name='keywords' content={keywords} />
@@ -231,7 +250,7 @@ const SEO = props => {
       <meta property='og:locale' content={lang} />
       <meta property='og:title' content={title} />
       <meta property='og:description' content={description} />
-      <meta property='og:url' content={canonicalUrl} />
+      <meta property='og:url' content={url} />
       <meta property='og:image' content={image} />
       <meta property='og:image:width' content='1200' />
       <meta property='og:image:height' content='630' />
@@ -250,9 +269,7 @@ const SEO = props => {
       <meta name='twitter:image' content={image} />
       <meta name='twitter:image:alt' content={title} />
 
-      {BLOG_FAVICON && BLOG_FAVICON !== favicon && (
-        <link rel='shortcut icon' href={BLOG_FAVICON} />
-      )}
+      <link rel='icon' href={BLOG_FAVICON} />
 
       {COMMENT_WEBMENTION_ENABLE && (
         <>
@@ -270,14 +287,14 @@ const SEO = props => {
         </>
       )}
 
+      {ANALYTICS_BUSUANZI_ENABLE && (
+        <meta name='referrer' content='no-referrer-when-downgrade' />
+      )}
       {/* 文章特定元数据 */}
       {meta?.type === 'Post' && (
         <>
           {meta.publishTime && (
-            <meta
-              property='article:published_time'
-              content={meta.publishTime}
-            />
+            <meta property='article:published_time' content={meta.publishTime} />
           )}
           {meta.modifiedTime && (
             <meta
@@ -298,28 +315,11 @@ const SEO = props => {
       <script
         type='application/ld+json'
         dangerouslySetInnerHTML={{
-          __html: serializeStructuredData(
-            generateStructuredData(
-              { ...meta, language },
-              siteInfo,
-              canonicalUrl,
-              image,
-              AUTHOR,
-              LINK
-            )
+          __html: JSON.stringify(
+            generateStructuredData(meta, siteInfo, canonicalUrl, image, AUTHOR, LINK)
           )
         }}
       />
-      {meta?.type === 'Post' && (
-        <script
-          type='application/ld+json'
-          dangerouslySetInnerHTML={{
-            __html: serializeStructuredData(
-              generateBreadcrumbStructuredData(meta, TITLE, canonicalUrl, LINK)
-            )
-          }}
-        />
-      )}
 
       {/* DNS预取和预连接 */}
       {hasGoogleFontsUrl && (
@@ -358,29 +358,18 @@ export const generateStructuredData = (
   siteUrl
 ) => {
   const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
-  const brandTitle =
-    siteMode === 'seo'
-      ? 'Tangly SEO & GEO Lab'
-      : siteMode === 'starter'
-        ? 'Tangly Launchpad · 一人公司商业工场'
-        : siteInfo?.title
-  const brandDescription =
-    siteMode === 'seo'
-      ? '30 秒同步检测独立站技术 SEO 漏水点与 ChatGPT/Gemini/Perplexity AI 引用就绪度（GEO），配套《2026 SEO & GEO 实战 12 讲》边学边测。'
-      : siteMode === 'starter'
-        ? '3 分钟推演一人公司 MVP 商业闭环与三级定价，严选交付 Tangly OS 商业官网套件、深度 SEO/GEO 体检包与 1v1 架构诊断。'
-        : siteInfo?.description
+  const resolvedBrandInfo = resolveBrandSiteInfo(siteInfo, siteMode)
+  const brandTitle = resolvedBrandInfo?.title
+  const brandDescription = resolvedBrandInfo?.description
   const baseData = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     name: brandTitle,
     description: brandDescription,
     url: siteUrl,
-    ...(meta?.language ? { inLanguage: meta.language } : {}),
     author: {
       '@type': 'Person',
-      name: author,
-      ...(siteUrl ? { url: siteUrl } : {})
+      name: author
     },
     publisher: {
       '@type': 'Organization',
@@ -389,22 +378,11 @@ export const generateStructuredData = (
         '@type': 'ImageObject',
         url: getAbsoluteImageUrl(siteInfo?.icon, siteUrl)
       }
-    },
-    ...(siteUrl
-      ? {
-          potentialAction: {
-            '@type': 'SearchAction',
-            target: `${normalizeSiteUrl(siteUrl)}/search?s={search_term_string}`,
-            'query-input': 'required name=search_term_string'
-          }
-        }
-      : {})
+    }
   }
 
   // 如果是文章页面，添加文章结构化数据
   if (meta?.type === 'Post') {
-    const wordCount = Number(meta?.wordCount)
-    const readTime = Number(meta?.readTime)
     return {
       '@context': 'https://schema.org',
       '@type': 'BlogPosting',
@@ -412,14 +390,11 @@ export const generateStructuredData = (
       description: meta.description,
       image: image,
       url: url,
-      ...(meta?.language ? { inLanguage: meta.language } : {}),
-      isAccessibleForFree: meta?.passwordProtected !== true,
       datePublished: meta.publishTime,
       dateModified: meta.modifiedTime || meta.publishTime,
       author: {
         '@type': 'Person',
-        name: author,
-        ...(siteUrl ? { url: siteUrl } : {})
+        name: author
       },
       publisher: {
         '@type': 'Organization',
@@ -434,63 +409,11 @@ export const generateStructuredData = (
         '@id': url
       },
       keywords: meta.tags?.join(', '),
-      articleSection: meta.category,
-      ...(Number.isFinite(wordCount) && wordCount > 0 ? { wordCount } : {}),
-      ...(Number.isFinite(readTime) && readTime > 0
-        ? { timeRequired: `PT${Math.max(1, Math.round(readTime))}M` }
-        : {})
+      articleSection: meta.category
     }
   }
 
   return baseData
-}
-
-/**
- * 生成文章面包屑结构化数据（SEO 富摘要 + GEO 层级语义）
- */
-export const generateBreadcrumbStructuredData = (
-  meta,
-  siteTitle,
-  articleUrl,
-  siteUrl
-) => {
-  const normalizedSiteUrl = normalizeSiteUrl(siteUrl)
-  const items = [
-    {
-      '@type': 'ListItem',
-      position: 1,
-      name: siteTitle || 'Home',
-      item: normalizedSiteUrl
-    }
-  ]
-
-  const category = Array.isArray(meta?.category)
-    ? meta.category[0]
-    : meta?.category
-  if (category) {
-    items.push({
-      '@type': 'ListItem',
-      position: items.length + 1,
-      name: category,
-      item: createSiteUrl(
-        normalizedSiteUrl,
-        `category/${encodeURIComponent(category)}`
-      )
-    })
-  }
-
-  items.push({
-    '@type': 'ListItem',
-    position: items.length + 1,
-    name: meta?.title || articleUrl,
-    item: articleUrl
-  })
-
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: items
-  }
 }
 
 const containsGoogleFontsUrl = fontUrl => {
@@ -533,7 +456,7 @@ const getIsoTime = value => {
  */
 const getSEOMeta = (props, router, locale) => {
   const { post, siteInfo, tag, category, page } = props
-  const keyword = router?.query?.keyword || router?.query?.s
+  const keyword = router?.query?.s
 
   const TITLE = siteConfig('TITLE')
   switch (router.route) {
@@ -614,7 +537,6 @@ const getSEOMeta = (props, router, locale) => {
         description: `${siteInfo?.description}`,
         image: `${siteInfo?.pageCover}`,
         slug: 'search',
-        robots: 'noindex, follow',
         type: 'website'
       }
     case '/search/[keyword]':
@@ -624,7 +546,6 @@ const getSEOMeta = (props, router, locale) => {
         description: TITLE,
         image: `${siteInfo?.pageCover}`,
         slug: 'search/' + (keyword || ''),
-        robots: 'noindex, follow',
         type: 'website'
       }
     case '/playbook/[slug]':
@@ -662,12 +583,15 @@ const getSEOMeta = (props, router, locale) => {
         type: 'website'
       }
     }
-    case '/404':
+    case '/404': {
+      const siteMode = String(process.env.NEXT_PUBLIC_SITE_MODE || '').toLowerCase()
+      const resolvedBrandTitle = resolveBrandSiteInfo(siteInfo, siteMode)?.title
       return {
-        title: `${siteInfo?.title} | ${locale.NAV.PAGE_NOT_FOUND}`,
+        title: `${resolvedBrandTitle} | ${locale.NAV.PAGE_NOT_FOUND}`,
         image: `${siteInfo?.pageCover}`,
         robots: 'noindex, nofollow'
       }
+    }
     case '/tag':
       return {
         title: `${locale.COMMON.TAGS} | ${siteInfo?.title}`,
@@ -700,11 +624,9 @@ const getSEOMeta = (props, router, locale) => {
         tags: post?.tags,
         publishDay: post?.publishDay,
         lastEditedDay: post?.lastEditedDay,
-        wordCount: post?.wordCount,
-        readTime: post?.readTime,
-        passwordProtected: Boolean(post?.password),
         publishTime:
-          getIsoTime(post?.publishDate) || getIsoTime(post?.date?.start_date),
+          getIsoTime(post?.publishDate) ||
+          getIsoTime(post?.date?.start_date),
         modifiedTime: getIsoTime(post?.lastEditedTime || post?.lastEditedDate)
       }
   }
