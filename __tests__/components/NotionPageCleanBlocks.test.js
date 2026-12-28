@@ -1,4 +1,7 @@
-import { cleanBlocksForRender } from '@/components/NotionPage'
+import {
+  cleanBlocksForRender,
+  isLongArticleBlockMap
+} from '@/components/NotionPage'
 import { compactBlockMapForClient } from '@/lib/db/notion/cleanBlockMapForClient'
 
 jest.mock('react-notion-x', () => ({
@@ -133,5 +136,19 @@ describe('cleanBlocksForRender', () => {
     expect(cleaned.block.page.value.content).toEqual(['text'])
     expect(cleaned.block.text.value.id).toBe('text')
     expect(cleaned.block.text.value.parent_id).toBe('page')
+  })
+})
+
+describe('long article detection', () => {
+  it('marks large block maps for lightweight rendering', () => {
+    const block = Object.fromEntries(
+      Array.from({ length: 1000 }, (_, index) => [String(index), { value: {} }])
+    )
+
+    expect(isLongArticleBlockMap({ block })).toBe(true)
+  })
+
+  it('keeps regular pages on the normal rendering path', () => {
+    expect(isLongArticleBlockMap({ block: { page: { value: {} } } })).toBe(false)
   })
 })

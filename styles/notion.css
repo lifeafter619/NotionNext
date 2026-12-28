@@ -1305,6 +1305,32 @@ code[class*='language-'] {
   border-bottom: 1px solid var(--fg-color-1);
 }
 
+@media (max-width: 640px) {
+  .notion-table-of-contents-item-body {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .notion-inline-code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .notion pre.notion-code[class*='language-'] {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .notion pre.notion-code[class*='language-'] > code {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
 .notion-table-of-contents-item-indent-level-3 {
   font-size: 14px;
 }

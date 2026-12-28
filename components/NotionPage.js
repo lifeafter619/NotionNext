@@ -37,6 +37,10 @@ import { NotionCode } from './NotionCode'
 
 // 正文图片元数据（首图 src + 各图真实宽高），由 NotionPage 计算、NotionImage 消费
 const NotionImageMetaContext = createContext(null)
+const LONG_ARTICLE_BLOCK_THRESHOLD = 1000
+
+export const isLongArticleBlockMap = blockMap =>
+  Object.keys(blockMap?.block || {}).length >= LONG_ARTICLE_BLOCK_THRESHOLD
 
 // 阅读进度保存组件
 const ReadingPositionSaver = dynamic(
@@ -67,10 +71,14 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
     // blockMapHasCode 内部兼容压缩（compact）后的 blockMap（详情页数据均已压缩）
     return blockMapHasCode(post?.blockMap || post)
   }, [post])
-  const [showPrismEnhancements, setShowPrismEnhancements] = useState(!hasCode)
+  const isLongArticle = useMemo(
+    () => isLongArticleBlockMap(post?.blockMap || post),
+    [post]
+  )
+  const [showPrismEnhancements, setShowPrismEnhancements] = useState(false)
 
   useEffect(() => {
-    if (!hasCode) return undefined
+    if (!hasCode || isLongArticle) return undefined
 
     let idleId = null
     const timerId = setTimeout(() => setShowPrismEnhancements(true), 1500)
@@ -86,7 +94,7 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
       clearTimeout(timerId)
       if (idleId !== null) window.cancelIdleCallback?.(idleId)
     }
-  }, [hasCode])
+  }, [hasCode, isLongArticle])
 
   // 处理图片点击事件
   const handleImageClick = useCallback(
@@ -353,7 +361,7 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
 
         <AdEmbed />
         <OriginalityProof proof={post?.originalityProof} />
-        {hasCode && showPrismEnhancements && <PrismMac />}
+        {hasCode && !isLongArticle && showPrismEnhancements && <PrismMac />}
       </div>
       <ReadingPositionSaver postId={post?.id} enabled={enableReadingPosition} />
     </>
