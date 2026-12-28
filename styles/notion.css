@@ -203,6 +203,13 @@
   align-items: flex-start;
 }
 
+/* 长文只在接近视口时绘制顶层 block，避免一次性布局整篇正文。 */
+.notion-article--long > .notion-page > :not(.notion-viewport),
+.notion-article--long .notion-page-content-inner > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 180px;
+}
+
 .notion-aside {
   position: sticky;
   top: calc(88px);
@@ -1552,6 +1559,24 @@ code[class*='language-'] {
   -webkit-user-select: all;
   -moz-user-select: all;
   user-select: all;
+}
+
+/* Reserve a small, accessible slot before deferred KaTeX mounts. */
+.notion-equation-placeholder {
+  display: inline-block;
+  width: 1em;
+  min-height: 1.6em;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: middle;
+}
+
+.notion-equation-placeholder.notion-equation-block {
+  display: block;
+  width: 100%;
+  min-height: 2.5rem;
+  overflow-x: auto;
+  padding: 0.25rem 0;
 }
 
 .notion-equation-block {

@@ -117,7 +117,7 @@ function runRegistryCheck() {
 
   const diskThemes = fs
     .readdirSync(themesDir, { withFileTypes: true })
-    .filter(entry => entry.isDirectory())
+    .filter(entry => entry.isDirectory() && entry.name !== '__mocks__')
     .map(entry => entry.name)
     .sort()
   const registrySource = fs.readFileSync(registryPath, 'utf8')

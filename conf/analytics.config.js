@@ -1,12 +1,18 @@
 /**
  * 站点统计插件
  */
+const parseBoolean = (value, fallback) => {
+  if (value === undefined || value === null || value === '') return fallback
+  if (typeof value === 'boolean') return value
+  return ['true', '1', 'yes', 'on'].includes(String(value).trim().toLowerCase())
+}
+
 module.exports = {
-  ANALYTICS_VERCEL: process.env.NEXT_PUBLIC_ANALYTICS_VERCEL || true, // vercel自带的统计 https://vercel.com/docs/concepts/analytics/quickstart https://github.com/notionnext-org/NotionNext/issues/897
+  ANALYTICS_VERCEL: parseBoolean(process.env.NEXT_PUBLIC_ANALYTICS_VERCEL, false), // vercel自带的统计 https://vercel.com/docs/concepts/analytics/quickstart https://github.com/notionnext-org/NotionNext/issues/897
   ANALYTICS_VERCEL_SPEED_INSIGHTS:
-    process.env.NEXT_PUBLIC_ANALYTICS_VERCEL_SPEED_INSIGHTS || true, // Vercel Speed Insights https://vercel.com/docs/speed-insights/quickstart
+    parseBoolean(process.env.NEXT_PUBLIC_ANALYTICS_VERCEL_SPEED_INSIGHTS, false), // Vercel Speed Insights https://vercel.com/docs/speed-insights/quickstart
   ANALYTICS_BUSUANZI_ENABLE:
-    process.env.NEXT_PUBLIC_ANALYTICS_BUSUANZI_ENABLE || true, // 展示网站阅读量、访问数
+    parseBoolean(process.env.NEXT_PUBLIC_ANALYTICS_BUSUANZI_ENABLE, false), // 展示网站阅读量、访问数
   // 不蒜子 / 兼容实现的脚本地址，官方 busuanzi.ibruce.info 自 2024 年起
   // 频繁 502/不可达，默认走社区维护的 Vercount（兼容 busuanzi_value_* span）。
   // 可在 .env 中设置 NEXT_PUBLIC_BUSUANZI_SCRIPT_URL 覆盖：

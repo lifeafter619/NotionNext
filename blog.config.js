@@ -27,12 +27,20 @@ const normalizeAppearanceDarkTime = value => {
   return [18, 6]
 }
 
+const parseBoolean = (value, fallback) => {
+  if (value === undefined || value === null || value === '') return fallback
+  if (typeof value === 'boolean') return value
+  return ['true', '1', 'yes', 'on'].includes(String(value).trim().toLowerCase())
+}
+
 const BLOG = {
   API_BASE_URL: process.env.API_BASE_URL || 'https://sbbb.notion.site/api/v3', // API默认请求地址,可以配置成自己的地址例如：https://[xxxxx].notion.site/api/v3
   // Important page_id！！！Duplicate Template from  https://tanghh.notion.site/02ab3b8678004aa69e9e415905ef32a5
   NOTION_PAGE_ID:
     process.env.NOTION_PAGE_ID || '24f4d291ba2c806c8850ddcb3fe8c012',
   THEME: process.env.NEXT_PUBLIC_THEME || 'heo', // 当前主题，在themes文件夹下可找到所有支持的主题；主题名称就是文件夹名，例如 claude,endspace,example,fukasawa,fuwari,gitbook,heo,hexo,landing,matery,medium,next,nobelium,plog,simple
+  // 轻量博客分支默认关闭全局插件壳。需要广告、统计或挂件时显式设置为 false。
+  BLOG_LITE_MODE: parseBoolean(process.env.NEXT_PUBLIC_BLOG_LITE_MODE, true),
   LANG: process.env.NEXT_PUBLIC_LANG || 'zh-CN', // e.g 'zh-CN','en-US'  see /lib/lang.js for more.
   SINCE: process.env.NEXT_PUBLIC_SINCE || 2021, // e.g if leave this empty, current year will be used.
 

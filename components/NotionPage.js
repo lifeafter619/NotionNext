@@ -29,6 +29,7 @@ import {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
   useState
 } from 'react'
 import { NotionRenderer } from 'react-notion-x'
@@ -323,13 +324,21 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
     [cleanBlockMap, contentId, post?.id]
   )
 
+  const articleClassName = [
+    'mx-auto overflow-hidden',
+    className,
+    isLongArticle && 'notion-article--long'
+  ]
+    .filter(Boolean)
+    .join(' ')
+
   const rendererComponents = useMemo(
     () => ({
       Button: NotionButton,
       Code,
       Collection,
       Embed: NotionEmbed,
-      Equation,
+      Equation: isLongArticle ? DeferredEquation : Equation,
       File: NotionFile,
       Image: NotionImage,
       Link: NotionLink,
@@ -338,14 +347,14 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
       Quote: NotionQuote,
       Tweet
     }),
-    []
+    [isLongArticle]
   )
 
   return (
     <>
       <div
         id={contentId}
-        className={`mx-auto overflow-hidden ${className || ''}`}
+        className={articleClassName}
         onClick={handleImageClick}>
         {cleanBlockMap?.block && Object.keys(cleanBlockMap.block).length > 0 && (
           <NotionImageMetaContext.Provider value={imageMeta}>
@@ -716,6 +725,50 @@ const Equation = dynamic(
     }),
   { ssr: false }
 )
+
+// KaTeX creates a large SVG/MathML subtree. Long articles can contain dozens
+// of formulas, so keep an accessible placeholder until the formula approaches
+// the viewport instead of mounting every formula during hydration.
+export const DeferredEquation = props => {
+  const ref = useRef(null)
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    const target = ref.current
+    if (!target) return undefined
+    if (typeof IntersectionObserver !== 'function') {
+      setReady(true)
+      return undefined
+    }
+
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          setReady(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '800px 0px' }
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [])
+
+  if (ready) return <Equation {...props} />
+
+  const label = props.math || props.block?.properties?.title?.[0]?.[0] || ''
+  return (
+    <span
+      ref={ref}
+      role='button'
+      tabIndex={0}
+      aria-label={label}
+      className={`notion-equation-placeholder ${
+        props.inline ? 'notion-equation-inline' : 'notion-equation-block'
+      }`}
+    />
+  )
+}
 
 // 原版文档
 // const Pdf = dynamic(

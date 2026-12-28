@@ -31,7 +31,10 @@ module.exports = {
   // 代码分割配置
   ENABLE_CODE_SPLITTING: parseBoolean(process.env.NEXT_PUBLIC_ENABLE_CODE_SPLITTING, true),
   CHUNK_SIZE_LIMIT: process.env.NEXT_PUBLIC_CHUNK_SIZE_LIMIT || 244000, // 244KB
-  THEME_LOCKED: parseBoolean(process.env.NEXT_PUBLIC_THEME_LOCKED, false), // 固定生产主题，关闭 ?theme= 动态切换
+  THEME_LOCKED: parseBoolean(
+    process.env.NEXT_PUBLIC_THEME_LOCKED,
+    process.env.NODE_ENV === 'production'
+  ), // 生产默认固定主题，测试和开发可按原契约切换
 
   // 缓存配置
   BROWSER_CACHE_TTL: process.env.NEXT_PUBLIC_BROWSER_CACHE_TTL || 86400, // 24小时

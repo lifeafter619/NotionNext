@@ -14,10 +14,10 @@ describe('default feature config', () => {
     process.env = originalEnv
   })
 
-  it('keeps busuanzi analytics enabled by default', () => {
+  it('keeps busuanzi analytics opt-in by default', () => {
     const analyticsConfig = require('@/conf/analytics.config')
 
-    expect(analyticsConfig.ANALYTICS_BUSUANZI_ENABLE).toBe(true)
+    expect(analyticsConfig.ANALYTICS_BUSUANZI_ENABLE).toBe(false)
   })
 
   it('does not load a third-party web font by default', () => {

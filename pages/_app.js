@@ -17,16 +17,22 @@ import {
 } from '@/themes/theme'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo } from 'react'
-import TanglyMatrixBar from '@/components/TanglyMatrixBar'
 import { getQueryParam } from '../lib/utils'
 import ErrorHandler from '@/lib/utils/errorHandler'
 
-// 各种扩展插件 这个要阻塞引入
+// 非核心插件按需加载，不进入轻量博客的首屏入口
 import BLOG from '@/blog.config'
-import ExternalPlugins from '@/components/ExternalPlugins'
 import PWAInstaller from '@/components/PWAInstaller'
 import SEO from '@/components/SEO'
 import dynamic from 'next/dynamic'
+const ExternalPlugins = dynamic(() => import('@/components/ExternalPlugins'), {
+  ssr: false,
+  loading: () => null
+})
+const TanglyMatrixBar = dynamic(() => import('@/components/TanglyMatrixBar'), {
+  ssr: false,
+  loading: () => null
+})
 // import { ClerkProvider } from '@clerk/nextjs'
 // Clerk 及其中文语言包只在配置了 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY 时才会
 // 被用到；全部走动态加载，避免语言包被打进所有访客的首屏 bundle。
@@ -158,14 +164,16 @@ const MyApp = ({ Component, pageProps }) => {
             </BaseLayout>
           )}
           <PWAInstaller NOTION_CONFIG={pageProps?.NOTION_CONFIG} />
-          <ExternalPlugins {...pageProps} />
+          {!BLOG.BLOG_LITE_MODE && <ExternalPlugins {...pageProps} />}
         </ImageViewerProvider>
       </GlobalContextProvider>
     </AppErrorBoundary>
   )
   return (
     <>
-      {showMatrixBar && !isCustomCommercialShell && <TanglyMatrixBar />}
+      {!BLOG.BLOG_LITE_MODE && showMatrixBar && !isCustomCommercialShell && (
+        <TanglyMatrixBar />
+      )}
       {shouldWrapClerk ? (
         <ClerkProvider>{content}</ClerkProvider>
       ) : (

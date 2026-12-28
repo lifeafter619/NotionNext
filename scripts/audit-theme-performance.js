@@ -9,18 +9,13 @@ const themesDir = path.join(root, 'themes')
 const reportDir = path.join(root, '.perf', 'theme-audit')
 const rawDir = path.join(reportDir, 'raw')
 const docsPerfDir = path.join(root, 'docs', 'performance')
-const lighthouseBin = (() => {
-  const cmdBin =
-    process.platform === 'win32'
-      ? path.join(root, 'node_modules', '.bin', 'lighthouse.cmd')
-      : path.join(root, 'node_modules', '.bin', 'lighthouse')
-  if (fs.existsSync(cmdBin)) return cmdBin
-
-  const cliJs = path.join(root, 'node_modules', 'lighthouse', 'cli', 'cli.js')
-  if (fs.existsSync(cliJs)) return cliJs
-
-  return path.join(root, 'node_modules', '.bin', 'lighthouse')
-})()
+const lighthouseCli = path.join(
+  root,
+  'node_modules',
+  'lighthouse',
+  'cli',
+  'index.js'
+)
 const baseUrl = process.env.THEME_AUDIT_BASE_URL || 'http://localhost:3000'
 const includeThemes = (process.env.THEME_AUDIT_THEMES || '')
   .split(',')
@@ -32,7 +27,7 @@ const chromeFlags =
 function getThemes() {
   const entries = fs.readdirSync(themesDir, { withFileTypes: true })
   const all = entries
-    .filter(entry => entry.isDirectory())
+    .filter(entry => entry.isDirectory() && entry.name !== '__mocks__')
     .map(entry => entry.name)
     .sort()
   if (includeThemes.length === 0) return all
@@ -40,8 +35,8 @@ function getThemes() {
 }
 
 function runLighthouse(url, outputPath) {
-  const command = lighthouseBin
   const args = [
+    lighthouseCli,
     url,
     '--quiet',
     '--only-categories=performance,seo,best-practices,accessibility',
@@ -51,15 +46,22 @@ function runLighthouse(url, outputPath) {
     '--max-wait-for-load=45000',
     '--throttling-method=simulate'
   ]
-  const result = spawnSync(command, args, {
+  const result = spawnSync(process.execPath, args, {
     cwd: root,
     stdio: 'pipe',
     env: process.env
   })
   if (result.status !== 0) {
-    const errorText =
-      result.stderr?.toString() || result.stdout?.toString() || ''
-    throw new Error(`Lighthouse failed for ${url}\n${errorText}`)
+    const errorText = [
+      result.error?.message,
+      result.stderr?.toString(),
+      result.stdout?.toString()
+    ]
+      .filter(Boolean)
+      .join('\n')
+    throw new Error(
+      `Lighthouse failed for ${url} (status ${result.status}, signal ${result.signal})\n${errorText}`
+    )
   }
 }
 
@@ -99,10 +101,9 @@ function getThemeResult(theme, lhr) {
       tbtMs: toMs(audits['total-blocking-time']?.numericValue),
       speedIndexMs: toMs(audits['speed-index']?.numericValue),
       jsKb: toKb(
-        audits['total-byte-weight']?.details?.items?.reduce((sum, i) => {
-          if (i.resourceType === 'script') return sum + (i.transferSize || 0)
-          return sum
-        }, 0)
+        audits['resource-summary']?.details?.items?.find(
+          item => item.resourceType === 'script'
+        )?.transferSize
       ),
       totalKb: toKb(audits['total-byte-weight']?.numericValue)
     }
@@ -145,7 +146,7 @@ function ensureDirs() {
 }
 
 function main() {
-  if (!fs.existsSync(lighthouseBin)) {
+  if (!fs.existsSync(lighthouseCli)) {
     throw new Error('Missing lighthouse binary. Run `yarn install` first.')
   }
   ensureDirs()
