@@ -21,12 +21,12 @@ function findReadingAnchor() {
   if (!article || window.scrollY <= 0) return null
 
   const targetY = Math.min(window.innerHeight * 0.35, 320)
-  let bestMatch = null
 
-  article.querySelectorAll(READING_BLOCK_SELECTOR).forEach(element => {
+  const buildAnchor = element => {
+    if (!element || !article.contains(element)) return null
     const rect = element.getBoundingClientRect()
     if (rect.height <= 0 || rect.bottom < 0 || rect.top > window.innerHeight) {
-      return
+      return null
     }
 
     const containsTarget = rect.top <= targetY && rect.bottom >= targetY
@@ -35,18 +35,39 @@ function findReadingAnchor() {
       : Math.min(Math.abs(rect.top - targetY), Math.abs(rect.bottom - targetY))
     const anchorPoint = Math.min(Math.max(targetY, rect.top), rect.bottom)
 
+    return {
+      element,
+      viewportTop: anchorPoint,
+      relativeOffset: (anchorPoint - rect.top) / rect.height,
+      distance,
+      height: rect.height
+    }
+  }
+
+  // Scrolling usually leaves the target inside one visible block. Resolve it
+  // directly instead of measuring every block on every animation frame.
+  const pointTarget = document.elementFromPoint?.(
+    window.innerWidth / 2,
+    targetY
+  )
+  const directAnchor = buildAnchor(
+    pointTarget?.closest?.(READING_BLOCK_SELECTOR)
+  )
+  if (directAnchor) return directAnchor
+
+  let bestMatch = null
+
+  article.querySelectorAll(READING_BLOCK_SELECTOR).forEach(element => {
+    const candidate = buildAnchor(element)
+    if (!candidate) return
+
     if (
       !bestMatch ||
-      distance < bestMatch.distance ||
-      (distance === bestMatch.distance && rect.height < bestMatch.height)
+      candidate.distance < bestMatch.distance ||
+      (candidate.distance === bestMatch.distance &&
+        candidate.height < bestMatch.height)
     ) {
-      bestMatch = {
-        element,
-        viewportTop: anchorPoint,
-        relativeOffset: (anchorPoint - rect.top) / rect.height,
-        distance,
-        height: rect.height
-      }
+      bestMatch = candidate
     }
   })
 

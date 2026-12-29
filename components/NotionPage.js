@@ -33,12 +33,12 @@ import {
   useState
 } from 'react'
 import { NotionRenderer } from 'react-notion-x'
-import OriginalityProof from './OriginalityProof'
-import { NotionCode } from './NotionCode'
 
 // 正文图片元数据（首图 src + 各图真实宽高），由 NotionPage 计算、NotionImage 消费
 const NotionImageMetaContext = createContext(null)
-const LONG_ARTICLE_BLOCK_THRESHOLD = 1000
+// Medium and large pages benefit from the same deferred renderer on phones.
+// Keep small pages on the normal path so their DOM remains fully searchable.
+const LONG_ARTICLE_BLOCK_THRESHOLD = 300
 
 export const isLongArticleBlockMap = blockMap => {
   const compactBlockIds = blockMap?.__compact_block_ids
@@ -67,6 +67,7 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
   const SPOILER_TEXT_TAG = siteConfig('SPOILER_TEXT_TAG')
   const IMAGE_ZOOM_IN_WIDTH = siteConfig('IMAGE_ZOOM_IN_WIDTH', 1200)
   const READING_PROGRESS_SAVE = siteConfig('READING_PROGRESS_SAVE', true)
+  const ADSENSE_GOOGLE_ID = siteConfig('ADSENSE_GOOGLE_ID')
 
   // 使用全局图片查看器
   const { openViewer } = useImageViewerContext()
@@ -361,23 +362,26 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
         id={contentId}
         className={articleClassName}
         onClick={handleImageClick}>
-        {cleanBlockMap?.block && Object.keys(cleanBlockMap.block).length > 0 && (
-          <NotionImageMetaContext.Provider value={imageMeta}>
-            <NotionRenderer
-              recordMap={cleanBlockMap}
-              mapPageUrl={mapPageUrl}
-              mapImageUrl={mapImgUrl}
-              forceCustomImages
-              components={rendererComponents}
-            />
-          </NotionImageMetaContext.Provider>
-        )}
+        {cleanBlockMap?.block &&
+          Object.keys(cleanBlockMap.block).length > 0 && (
+            <NotionImageMetaContext.Provider value={imageMeta}>
+              <NotionRenderer
+                recordMap={cleanBlockMap}
+                mapPageUrl={mapPageUrl}
+                mapImageUrl={mapImgUrl}
+                forceCustomImages
+                components={rendererComponents}
+              />
+            </NotionImageMetaContext.Provider>
+          )}
 
-        <AdEmbed />
+        {ADSENSE_GOOGLE_ID && <AdEmbed />}
         <OriginalityProof proof={post?.originalityProof} />
         {hasCode && !isLongArticle && showPrismEnhancements && <PrismMac />}
       </div>
-      <ReadingPositionSaver postId={post?.id} enabled={enableReadingPosition} />
+      {enableReadingPosition && (
+        <ReadingPositionSaver postId={post?.id} enabled />
+      )}
     </>
   )
 }
@@ -403,8 +407,8 @@ export function NotionImage({ width, height, style, sizes, ...rest }) {
   // 不额外输出 preload link，避免与文章头图（PostHeader 已 preload）抢带宽
   const isFirstImage = Boolean(
     imageMeta?.prioritizeFirst &&
-      imageMeta?.first &&
-      rest.src === imageMeta.first
+    imageMeta?.first &&
+    rest.src === imageMeta.first
   )
   const mergedStyle = {
     width: '100%',
@@ -473,10 +477,33 @@ function normalizePathCandidate(value) {
 }
 
 export function cleanBlocksForRender(blockMap) {
-  const cleanedBlocks = {}
-  const removedBlockIds = new Set()
   const restoredBlockMap = restoreCompactBlockMapForRender(blockMap)
   const sourceBlocks = restoredBlockMap.block || {}
+
+  // Server-side page processing already removes invalid records and compacts
+  // the payload. Most articles contain no collection views, so avoid copying
+  // every restored block a second time on the client.
+  let requiresCleanup = false
+  for (const block of Object.values(sourceBlocks)) {
+    const value = getNotionValue(block)
+    if (
+      !value?.id ||
+      isUnrenderableCollectionView(value, restoredBlockMap) ||
+      (value.type === 'collection_view' &&
+        value.view_ids?.[0] !==
+          findRenderableCollectionViewId(value, restoredBlockMap)) ||
+      (Array.isArray(value.content) &&
+        value.content.some(childId => !sourceBlocks[childId]?.value?.id))
+    ) {
+      requiresCleanup = true
+      break
+    }
+  }
+
+  if (!requiresCleanup) return restoredBlockMap
+
+  const cleanedBlocks = {}
+  const removedBlockIds = new Set()
 
   for (const id of Object.keys(sourceBlocks)) {
     const block = sourceBlocks[id]
@@ -727,7 +754,14 @@ export function retryNotionArticleAsset(target, notionHost = BLOG.NOTION_HOST) {
 export { getOriginalNotionImageSource } from '@/lib/notionAssetUrl'
 
 // 代码
-const Code = dynamic(() => Promise.resolve(NotionCode), { ssr: false })
+const Code = dynamic(
+  () => import('./NotionCode').then(module => module.NotionCode),
+  { ssr: false }
+)
+
+const OriginalityProof = dynamic(() => import('./OriginalityProof'), {
+  ssr: true
+})
 
 // 公式
 const Equation = dynamic(
@@ -785,6 +819,44 @@ export function scheduleDeferredEquationRender(callback) {
   }
 }
 
+let deferredNotionObserver = null
+let deferredNotionObserverConstructor = null
+const deferredNotionTargets = new Map()
+
+function observeDeferredNotionBlock(target, callback) {
+  if (typeof IntersectionObserver !== 'function') {
+    callback()
+    return () => {}
+  }
+
+  if (
+    !deferredNotionObserver ||
+    deferredNotionObserverConstructor !== IntersectionObserver
+  ) {
+    deferredNotionObserverConstructor = IntersectionObserver
+    deferredNotionObserver = new IntersectionObserver(
+      entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return
+          const render = deferredNotionTargets.get(entry.target)
+          if (!render) return
+          deferredNotionTargets.delete(entry.target)
+          deferredNotionObserver.unobserve?.(entry.target)
+          render()
+        })
+      },
+      { rootMargin: '320px 0px' }
+    )
+  }
+
+  deferredNotionTargets.set(target, callback)
+  deferredNotionObserver.observe(target)
+  return () => {
+    deferredNotionTargets.delete(target)
+    deferredNotionObserver?.unobserve?.(target)
+  }
+}
+
 export const DeferredEquation = props => {
   const ref = useRef(null)
   const [ready, setReady] = useState(false)
@@ -793,25 +865,13 @@ export const DeferredEquation = props => {
   useEffect(() => {
     const target = ref.current
     if (!target) return undefined
-    if (typeof IntersectionObserver !== 'function') {
-      setReady(true)
-      return undefined
-    }
-
-    const observer = new IntersectionObserver(
-      entries => {
-        if (entries.some(entry => entry.isIntersecting)) {
-          cancelRenderRef.current = scheduleDeferredEquationRender(() =>
-            setReady(true)
-          )
-          observer.disconnect()
-        }
-      },
-      { rootMargin: '320px 0px' }
-    )
-    observer.observe(target)
+    const stopObserving = observeDeferredNotionBlock(target, () => {
+      cancelRenderRef.current = scheduleDeferredEquationRender(() =>
+        setReady(true)
+      )
+    })
     return () => {
-      observer.disconnect()
+      stopObserving()
       cancelRenderRef.current?.()
     }
   }, [])
@@ -841,25 +901,13 @@ export const DeferredCode = props => {
   useEffect(() => {
     const target = ref.current
     if (!target) return undefined
-    if (typeof IntersectionObserver !== 'function') {
-      setReady(true)
-      return undefined
-    }
-
-    const observer = new IntersectionObserver(
-      entries => {
-        if (entries.some(entry => entry.isIntersecting)) {
-          cancelRenderRef.current = scheduleDeferredEquationRender(() =>
-            setReady(true)
-          )
-          observer.disconnect()
-        }
-      },
-      { rootMargin: '320px 0px' }
-    )
-    observer.observe(target)
+    const stopObserving = observeDeferredNotionBlock(target, () => {
+      cancelRenderRef.current = scheduleDeferredEquationRender(() =>
+        setReady(true)
+      )
+    })
     return () => {
-      observer.disconnect()
+      stopObserving()
       cancelRenderRef.current?.()
     }
   }, [])
@@ -917,12 +965,9 @@ const AdEmbed = dynamic(
   { ssr: true }
 )
 
-const Collection = dynamic(
-  () => import('@/components/NotionCollection'),
-  {
-    ssr: true
-  }
-)
+const Collection = dynamic(() => import('@/components/NotionCollection'), {
+  ssr: true
+})
 
 const Modal = dynamic(
   () => import('react-notion-x/build/third-party/modal').then(m => m.Modal),

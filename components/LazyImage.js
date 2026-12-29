@@ -51,7 +51,11 @@ export default function LazyImage({
   fetchPriority,
   referrerPolicy = 'no-referrer'
 }) {
-  const defaultSiteTitle = siteConfig('TITLE') || siteConfig('AUTHOR') || 'Tangly'
+  const defaultSiteTitle =
+    siteConfig('TITLE') || siteConfig('AUTHOR') || 'Tangly'
+  const imagePrefetchConfig = siteConfig('IMAGE_PREFETCH_ENABLE', false)
+  const imagePrefetchEnabled =
+    imagePrefetchConfig === true || imagePrefetchConfig === 'true'
   const resolvedAlt =
     alt && alt !== 'notion image' && alt !== 'Lazy loaded image'
       ? alt
@@ -167,7 +171,9 @@ export default function LazyImage({
   // 尚未被原生 lazy 拉取的远视口图片，用户滚动到时直接命中 HTTP 缓存即时显示；
   // 图片真实加载完成或组件卸载（路由切换）时自动取消
   useEffect(() => {
-    if (isEager || !optimizedImageSrc) return undefined
+    if (!imagePrefetchEnabled || isEager || !optimizedImageSrc) {
+      return undefined
+    }
     const imageElement = imageRef.current
     if (
       imageElement &&
@@ -187,7 +193,14 @@ export default function LazyImage({
       cancelPrefetchRef.current = null
       cancel()
     }
-  }, [isEager, optimizedImageSrc, targetImageWidth, imageSizes, referrerPolicy])
+  }, [
+    imagePrefetchEnabled,
+    isEager,
+    optimizedImageSrc,
+    targetImageWidth,
+    imageSizes,
+    referrerPolicy
+  ])
 
   // 动态添加width、height和className属性，仅在它们为有效值时添加
   const imgProps = {

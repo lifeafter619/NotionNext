@@ -158,6 +158,14 @@ describe('cleanBlocksForRender', () => {
 })
 
 describe('long article detection', () => {
+  it('defers medium-long articles before they become huge on mobile', () => {
+    const block = Object.fromEntries(
+      Array.from({ length: 300 }, (_, index) => [String(index), { value: {} }])
+    )
+
+    expect(isLongArticleBlockMap({ block })).toBe(true)
+  })
+
   it('marks large block maps for lightweight rendering', () => {
     const block = Object.fromEntries(
       Array.from({ length: 1000 }, (_, index) => [String(index), { value: {} }])
@@ -167,7 +175,9 @@ describe('long article detection', () => {
   })
 
   it('keeps regular pages on the normal rendering path', () => {
-    expect(isLongArticleBlockMap({ block: { page: { value: {} } } })).toBe(false)
+    expect(isLongArticleBlockMap({ block: { page: { value: {} } } })).toBe(
+      false
+    )
   })
 
   it('uses the compact block count without enumerating the block map', () => {
@@ -225,7 +235,10 @@ describe('deferred code rendering', () => {
         <DeferredCode block={{ properties: { title: [['line 1\nline 2']] } }} />
       )
 
-      expect(container.querySelector('pre')).toHaveAttribute('aria-busy', 'true')
+      expect(container.querySelector('pre')).toHaveAttribute(
+        'aria-busy',
+        'true'
+      )
       expect(observe).toHaveBeenCalledTimes(1)
     } finally {
       window.IntersectionObserver = originalIntersectionObserver
