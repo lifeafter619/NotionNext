@@ -340,7 +340,7 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
   const rendererComponents = useMemo(
     () => ({
       Button: NotionButton,
-      Code,
+      Code: isLongArticle ? DeferredCode : Code,
       Collection,
       Embed: NotionEmbed,
       Equation: isLongArticle ? DeferredEquation : Equation,
@@ -828,6 +828,60 @@ export const DeferredEquation = props => {
       className={`notion-equation-placeholder ${
         props.inline ? 'notion-equation-inline' : 'notion-equation-block'
       }`}
+    />
+  )
+}
+
+// shortcut: long-article code blocks mount near the viewport, upgrade to eager rendering if find-in-page or immediate copy is required.
+export const DeferredCode = props => {
+  const ref = useRef(null)
+  const [ready, setReady] = useState(false)
+  const cancelRenderRef = useRef(null)
+
+  useEffect(() => {
+    const target = ref.current
+    if (!target) return undefined
+    if (typeof IntersectionObserver !== 'function') {
+      setReady(true)
+      return undefined
+    }
+
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(entry => entry.isIntersecting)) {
+          cancelRenderRef.current = scheduleDeferredEquationRender(() =>
+            setReady(true)
+          )
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '320px 0px' }
+    )
+    observer.observe(target)
+    return () => {
+      observer.disconnect()
+      cancelRenderRef.current?.()
+    }
+  }, [])
+
+  if (ready) return <Code {...props} />
+
+  const title = props.block?.properties?.title
+  const text = Array.isArray(title)
+    ? title
+        .map(segment => (Array.isArray(segment) ? segment[0] : segment))
+        .join('')
+    : ''
+  const lineCount = Math.max(1, String(text).split('\n').length)
+  const minHeight = Math.min(720, Math.max(96, lineCount * 22 + 32))
+
+  return (
+    <pre
+      ref={ref}
+      className='notion-code notion-code-placeholder'
+      aria-label='Code block'
+      aria-busy='true'
+      style={{ minHeight }}
     />
   )
 }

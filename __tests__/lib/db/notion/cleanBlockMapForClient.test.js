@@ -35,7 +35,11 @@ describe('cleanBlockMapForClient', () => {
                 table: 'block',
                 spaceId: 'space1'
               },
-              block_locked_by: 'user1'
+              block_locked_by: 'user1',
+              last_edited_attribution: {
+                source: { kind: 'mcp' },
+                triggeredBy: { id: 'user1' }
+              }
             }
           }
         }
@@ -72,6 +76,7 @@ describe('cleanBlockMapForClient', () => {
     expect(value.version).toBeUndefined()
     expect(value.format.copied_from_pointer).toBeUndefined()
     expect(value.format.block_locked_by).toBeUndefined()
+    expect(value.format.last_edited_attribution).toBeUndefined()
     expect(blockMap.block.block1.value.space_id).toBe('space1')
   })
 

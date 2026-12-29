@@ -206,6 +206,11 @@
   contain-intrinsic-size: auto 260px;
 }
 
+#notion-article.notion-article--long > .notion-page > .notion-code-placeholder {
+  color: transparent;
+  user-select: none;
+}
+
 #notion-article.notion-article--long > .notion-page > .notion-h {
   contain-intrinsic-size: auto 44px;
 }

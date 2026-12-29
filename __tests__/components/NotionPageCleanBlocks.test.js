@@ -1,9 +1,11 @@
 import {
   cleanBlocksForRender,
+  DeferredCode,
   isLongArticleBlockMap,
   scheduleDeferredEquationRender
 } from '@/components/NotionPage'
 import { compactBlockMapForClient } from '@/lib/db/notion/cleanBlockMapForClient'
+import { render } from '@testing-library/react'
 
 jest.mock('react-notion-x', () => ({
   NotionRenderer: jest.fn(() => null)
@@ -206,5 +208,27 @@ describe('deferred equation scheduling', () => {
     frames.shift()()
     expect(third).toHaveBeenCalledTimes(1)
     window.requestIdleCallback = originalRequestIdleCallback
+  })
+})
+
+describe('deferred code rendering', () => {
+  it('keeps long-article code blocks as placeholders before intersection', () => {
+    const originalIntersectionObserver = window.IntersectionObserver
+    const observe = jest.fn()
+    window.IntersectionObserver = jest.fn(() => ({
+      observe,
+      disconnect: jest.fn()
+    }))
+
+    try {
+      const { container } = render(
+        <DeferredCode block={{ properties: { title: [['line 1\nline 2']] } }} />
+      )
+
+      expect(container.querySelector('pre')).toHaveAttribute('aria-busy', 'true')
+      expect(observe).toHaveBeenCalledTimes(1)
+    } finally {
+      window.IntersectionObserver = originalIntersectionObserver
+    }
   })
 })
