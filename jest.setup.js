@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom'
+import { cleanup } from '@testing-library/react'
 
 // Mock Next.js router
 jest.mock('next/router', () => ({
@@ -191,6 +192,8 @@ beforeEach(() => {
 
 // Cleanup after each test
 afterEach(() => {
+  // React 19 hoists resource links to <head>, so unmount roots before resetting DOM.
+  cleanup()
   // Cleanup any side effects
   if (typeof document !== 'undefined') {
     document.body.innerHTML = ''

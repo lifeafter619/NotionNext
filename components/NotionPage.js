@@ -40,8 +40,13 @@ import { NotionCode } from './NotionCode'
 const NotionImageMetaContext = createContext(null)
 const LONG_ARTICLE_BLOCK_THRESHOLD = 1000
 
-export const isLongArticleBlockMap = blockMap =>
-  Object.keys(blockMap?.block || {}).length >= LONG_ARTICLE_BLOCK_THRESHOLD
+export const isLongArticleBlockMap = blockMap => {
+  const compactBlockIds = blockMap?.__compact_block_ids
+  const blockCount = Array.isArray(compactBlockIds)
+    ? compactBlockIds.length
+    : Object.keys(blockMap?.block || {}).length
+  return blockCount >= LONG_ARTICLE_BLOCK_THRESHOLD
+}
 
 // 阅读进度保存组件
 const ReadingPositionSaver = dynamic(
@@ -473,7 +478,8 @@ export function cleanBlocksForRender(blockMap) {
   const restoredBlockMap = restoreCompactBlockMapForRender(blockMap)
   const sourceBlocks = restoredBlockMap.block || {}
 
-  for (const [id, block] of Object.entries(sourceBlocks)) {
+  for (const id of Object.keys(sourceBlocks)) {
+    const block = sourceBlocks[id]
     const normalizedBlock = normalizeRenderableBlock(block, restoredBlockMap)
     if (
       !normalizedBlock?.value?.id ||
@@ -486,20 +492,28 @@ export function cleanBlocksForRender(blockMap) {
     cleanedBlocks[id] = normalizedBlock
   }
 
-  for (const [id, block] of Object.entries(cleanedBlocks)) {
-    const newBlock = { ...block, value: { ...block.value } }
-    if (Array.isArray(newBlock.value.content)) {
-      // 递归清理 content 中无效的 blockId
-      newBlock.value.content = newBlock.value.content.filter(cid => {
-        if (!cleanedBlocks[cid]?.value?.id) {
+  for (const id of Object.keys(cleanedBlocks)) {
+    const block = cleanedBlocks[id]
+    const content = block.value.content
+    if (!Array.isArray(content)) continue
+
+    // Most blocks need no edits, so keep their existing record references.
+    const hasInvalidContent = content.some(
+      cid => !cleanedBlocks[cid]?.value?.id
+    )
+    if (!hasInvalidContent) continue
+
+    cleanedBlocks[id] = {
+      ...block,
+      value: {
+        ...block.value,
+        content: content.filter(cid => {
+          if (cleanedBlocks[cid]?.value?.id) return true
           removedBlockIds.add(cid)
           return false
-        }
-        return true
-      })
+        })
+      }
     }
-
-    cleanedBlocks[id] = newBlock
   }
 
   if (removedBlockIds.size && process.env.NODE_ENV === 'development') {
@@ -542,11 +556,11 @@ export function proxyNotionVideoUrls(blockMap, notionHost = BLOG.NOTION_HOST) {
 }
 
 function normalizeRenderableBlock(block, blockMap) {
-  if (block?.value?.type !== 'collection_view') return { ...block }
+  if (block?.value?.type !== 'collection_view') return block
 
   const renderableViewId = findRenderableCollectionViewId(block.value, blockMap)
   if (!renderableViewId || block.value.view_ids?.[0] === renderableViewId) {
-    return { ...block }
+    return block
   }
 
   return {
@@ -729,9 +743,52 @@ const Equation = dynamic(
 // KaTeX creates a large SVG/MathML subtree. Long articles can contain dozens
 // of formulas, so keep an accessible placeholder until the formula approaches
 // the viewport instead of mounting every formula during hydration.
+const deferredEquationQueue = []
+let deferredEquationFrame = null
+
+function scheduleDeferredEquationFlush() {
+  if (typeof window.requestIdleCallback === 'function') {
+    return window.requestIdleCallback(flushDeferredEquationQueue, {
+      timeout: 1000
+    })
+  }
+
+  return window.setTimeout(flushDeferredEquationQueue, 0)
+}
+
+function flushDeferredEquationQueue() {
+  deferredEquationFrame = null
+  let rendered = 0
+
+  while (deferredEquationQueue.length > 0 && rendered < 1) {
+    const entry = deferredEquationQueue.shift()
+    if (entry.cancelled) continue
+    entry.callback()
+    rendered += 1
+  }
+
+  if (deferredEquationQueue.length > 0) {
+    deferredEquationFrame = scheduleDeferredEquationFlush()
+  }
+}
+
+export function scheduleDeferredEquationRender(callback) {
+  const entry = { callback, cancelled: false }
+  deferredEquationQueue.push(entry)
+
+  if (deferredEquationFrame === null) {
+    deferredEquationFrame = scheduleDeferredEquationFlush()
+  }
+
+  return () => {
+    entry.cancelled = true
+  }
+}
+
 export const DeferredEquation = props => {
   const ref = useRef(null)
   const [ready, setReady] = useState(false)
+  const cancelRenderRef = useRef(null)
 
   useEffect(() => {
     const target = ref.current
@@ -744,14 +801,19 @@ export const DeferredEquation = props => {
     const observer = new IntersectionObserver(
       entries => {
         if (entries.some(entry => entry.isIntersecting)) {
-          setReady(true)
+          cancelRenderRef.current = scheduleDeferredEquationRender(() =>
+            setReady(true)
+          )
           observer.disconnect()
         }
       },
-      { rootMargin: '800px 0px' }
+      { rootMargin: '320px 0px' }
     )
     observer.observe(target)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      cancelRenderRef.current?.()
+    }
   }, [])
 
   if (ready) return <Equation {...props} />

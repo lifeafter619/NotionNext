@@ -23,7 +23,7 @@ export const BeiAnGongAn: React.FC<BeiAnGongAnProps> = ({
   className = '',
   iconPath = '/images/gongan.png',
   iconSize = 15
-}: BeiAnGongAnProps): JSX.Element | null => {
+}: BeiAnGongAnProps): React.JSX.Element | null => {
   const BEI_AN_GONGAN = siteConfig('BEI_AN_GONGAN') as string | null | undefined
 
   // 更精确的正则匹配，匹配类似"京公网安备11010502030143号"中的数字部分

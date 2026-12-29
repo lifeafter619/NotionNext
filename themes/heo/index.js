@@ -173,7 +173,7 @@ const LayoutBase = props => {
             as='image'
             href={announcementImage}
             media='(min-width: 1280px)'
-            fetchpriority='low'
+            fetchPriority='low'
           />
         </Head>
       )}
@@ -1194,6 +1194,7 @@ const Layout404 = props => {
         className={`flex-grow ${fullWidth ? '' : 'max-w-4xl'} w-full mx-auto px-5`}>
         <div id='error-wrapper' className={'w-full mx-auto justify-center'}>
           <Transition
+            as='div'
             show={!onLoading}
             appear={true}
             enter='transition ease-in-out duration-700 transform order-first'

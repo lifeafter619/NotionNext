@@ -151,63 +151,63 @@ describe('SEO structured data', () => {
 
 describe('SEO font resource hints', () => {
   it('omits Google Fonts hints for non-Google font URLs', () => {
-    const { container } = renderSeo(
+    renderSeo(
       'https://npm.elemecdn.com/lxgw-wenkai-webfont@1.6.0/style.css'
     )
 
     expect(
-      container.querySelector('link[href="//fonts.googleapis.com"]')
+      document.head.querySelector('link[href="//fonts.googleapis.com"]')
     ).not.toBeInTheDocument()
     expect(
-      container.querySelector('link[href="https://fonts.gstatic.com"]')
+      document.head.querySelector('link[href="https://fonts.gstatic.com"]')
     ).not.toBeInTheDocument()
   })
 
   it('emits Google Fonts hints for Google font URLs', () => {
-    const { container } = renderSeo([
+    renderSeo([
       'https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap'
     ])
 
     expect(
-      container.querySelector('link[href="//fonts.googleapis.com"]')
+      document.head.querySelector('link[href="//fonts.googleapis.com"]')
     ).toBeInTheDocument()
     expect(
-      container.querySelector('link[href="https://fonts.gstatic.com"]')
+      document.head.querySelector('link[href="https://fonts.gstatic.com"]')
     ).toBeInTheDocument()
   })
 })
 
 describe('SEO parameter handling', () => {
   it('marks keyword query URLs noindex while keeping their canonical URL clean', () => {
-    const { container } = renderSeo('', {
+    renderSeo('', {
       pathname: '/',
       query: { keyword: 'long article' },
       asPath: '/?keyword=long%20article'
     })
 
-    expect(container.querySelector('meta[name="robots"]')).toHaveAttribute(
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
       'content',
       'noindex, follow'
     )
-    expect(container.querySelector('link[rel="canonical"]')).toHaveAttribute(
+    expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute(
       'href',
       'https://example.com'
     )
   })
 
   it('keeps internal search result URLs noindex and canonicalized', () => {
-    const { container } = renderSeo('', {
+    renderSeo('', {
       pathname: '/search',
       route: '/search',
       query: { s: 'long article' },
       asPath: '/search?s=long%20article'
     })
 
-    expect(container.querySelector('meta[name="robots"]')).toHaveAttribute(
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
       'content',
       'noindex, follow'
     )
-    expect(container.querySelector('link[rel="canonical"]')).toHaveAttribute(
+    expect(document.head.querySelector('link[rel="canonical"]')).toHaveAttribute(
       'href',
       'https://example.com/search'
     )
@@ -216,13 +216,13 @@ describe('SEO parameter handling', () => {
   it.each(['/?theme', '/?%74heme=heo', '/?keyword']) (
     'marks an empty or encoded query parameter noindex at %s',
     asPath => {
-      const { container } = renderSeo('', {
+      renderSeo('', {
         pathname: '/',
         query: {},
         asPath
       })
 
-      expect(container.querySelector('meta[name="robots"]')).toHaveAttribute(
+      expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
         'content',
         'noindex, follow'
       )
@@ -235,9 +235,9 @@ describe('RSS discovery', () => {
     siteConfig.mockImplementation(key =>
       key === 'ENABLE_RSS' ? false : baseSiteConfig[key]
     )
-    const { container } = render(<SEO siteInfo={{ title: 'Example Blog' }} />)
+    render(<SEO siteInfo={{ title: 'Example Blog' }} />)
     expect(
-      container.querySelector('link[type="application/rss+xml"]')
+      document.head.querySelector('link[type="application/rss+xml"]')
     ).toBeNull()
   })
 
@@ -247,9 +247,9 @@ describe('RSS discovery', () => {
       if (key === 'SUB_PATH') return '/blog/'
       return baseSiteConfig[key]
     })
-    const { container } = render(<SEO siteInfo={{ title: 'Example Blog' }} />)
+    render(<SEO siteInfo={{ title: 'Example Blog' }} />)
     expect(
-      container.querySelector('link[type="application/rss+xml"]')
+      document.head.querySelector('link[type="application/rss+xml"]')
     ).toHaveAttribute('href', 'https://example.com/blog/rss/feed.xml')
   })
 })
@@ -321,7 +321,7 @@ describe('SEO PWA viewport and dynamic theme chrome', () => {
       theme: 'editorial'
     }
 
-    const { container, rerender } = render(
+    const { rerender } = render(
       <SEO
         siteInfo={{
           title: 'Example Blog',
@@ -333,20 +333,20 @@ describe('SEO PWA viewport and dynamic theme chrome', () => {
       />
     )
 
-    expect(container.querySelector('meta[name="viewport"]')).toHaveAttribute(
+    expect(document.head.querySelector('meta[name="viewport"]')).toHaveAttribute(
       'content',
       expect.stringContaining('viewport-fit=cover')
     )
-    expect(container.querySelector('meta[name="theme-color"]')).toHaveAttribute(
+    expect(document.head.querySelector('meta[name="theme-color"]')).toHaveAttribute(
       'content',
       '#ffffff'
     )
-    expect(container.querySelector('meta[name="color-scheme"]')).toHaveAttribute(
+    expect(document.head.querySelector('meta[name="color-scheme"]')).toHaveAttribute(
       'content',
       'light'
     )
     expect(
-      container.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+      document.head.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
     ).toHaveAttribute('content', 'default')
 
     mockGlobalState = {
@@ -366,16 +366,16 @@ describe('SEO PWA viewport and dynamic theme chrome', () => {
       />
     )
 
-    expect(container.querySelector('meta[name="theme-color"]')).toHaveAttribute(
+    expect(document.head.querySelector('meta[name="theme-color"]')).toHaveAttribute(
       'content',
       '#07070a'
     )
-    expect(container.querySelector('meta[name="color-scheme"]')).toHaveAttribute(
+    expect(document.head.querySelector('meta[name="color-scheme"]')).toHaveAttribute(
       'content',
       'dark'
     )
     expect(
-      container.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+      document.head.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
     ).toHaveAttribute('content', 'black')
   })
 })
@@ -410,7 +410,7 @@ describe('SEO standalone commercial modes', () => {
         ? baseSiteConfig[key]
         : defaultVal
     )
-    const { container } = render(
+    render(
       <SEO
         siteInfo={{
           title: 'Example Blog',
@@ -419,11 +419,11 @@ describe('SEO standalone commercial modes', () => {
         }}
       />
     )
-    expect(container.querySelector('title')?.textContent).toBe(
+    expect(document.head.querySelector('title')?.textContent).toBe(
       'Example Blog | Not Found'
     )
     expect(
-      container.querySelector('link[rel="alternate"][type="application/rss+xml"]')
+      document.head.querySelector('link[rel="alternate"][type="application/rss+xml"]')
     ).toBeInTheDocument()
   })
 
@@ -437,7 +437,7 @@ describe('SEO standalone commercial modes', () => {
         ? baseSiteConfig[key]
         : defaultVal
     )
-    const { container } = render(
+    render(
       <SEO
         siteInfo={{
           title: 'NotionNext BLOG',
@@ -446,22 +446,22 @@ describe('SEO standalone commercial modes', () => {
         }}
       />
     )
-    expect(container.querySelector('title')?.textContent).toBe(
+    expect(document.head.querySelector('title')?.textContent).toBe(
       `${brandTitle} | Not Found`
     )
-    expect(container.querySelector('title')?.textContent).not.toContain(
+    expect(document.head.querySelector('title')?.textContent).not.toContain(
       'NotionNext BLOG'
     )
     expect(
-      container.querySelector('meta[property="og:site_name"]')
+      document.head.querySelector('meta[property="og:site_name"]')
     ).toHaveAttribute('content', brandTitle)
-    expect(container.querySelector('link[rel="canonical"]')).not.toBeInTheDocument()
-    expect(container.querySelector('meta[name="robots"]')).toHaveAttribute(
+    expect(document.head.querySelector('link[rel="canonical"]')).not.toBeInTheDocument()
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute(
       'content',
       'noindex, nofollow'
     )
     expect(
-      container.querySelector('link[type="application/rss+xml"]')
+      document.head.querySelector('link[type="application/rss+xml"]')
     ).not.toBeInTheDocument()
   })
 })

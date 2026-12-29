@@ -1,6 +1,7 @@
 import {
   cleanBlocksForRender,
-  isLongArticleBlockMap
+  isLongArticleBlockMap,
+  scheduleDeferredEquationRender
 } from '@/components/NotionPage'
 import { compactBlockMapForClient } from '@/lib/db/notion/cleanBlockMapForClient'
 
@@ -137,6 +138,21 @@ describe('cleanBlocksForRender', () => {
     expect(cleaned.block.text.value.id).toBe('text')
     expect(cleaned.block.text.value.parent_id).toBe('page')
   })
+
+  it('keeps unchanged block entries and only copies parents that need filtering', () => {
+    const page = {
+      value: { id: 'page', type: 'page', content: ['text', 'missing'] }
+    }
+    const text = { value: { id: 'text', type: 'text' } }
+    const blockMap = { block: { page, text } }
+
+    const cleaned = cleanBlocksForRender(blockMap)
+
+    expect(cleaned.block.page).not.toBe(page)
+    expect(cleaned.block.page.value.content).toEqual(['text'])
+    expect(cleaned.block.text).toBe(text)
+    expect(page.value.content).toEqual(['text', 'missing'])
+  })
 })
 
 describe('long article detection', () => {
@@ -150,5 +166,45 @@ describe('long article detection', () => {
 
   it('keeps regular pages on the normal rendering path', () => {
     expect(isLongArticleBlockMap({ block: { page: { value: {} } } })).toBe(false)
+  })
+
+  it('uses the compact block count without enumerating the block map', () => {
+    const compactIds = Array.from({ length: 1000 }, (_, index) => `id-${index}`)
+
+    expect(
+      isLongArticleBlockMap({ block: {}, __compact_block_ids: compactIds })
+    ).toBe(true)
+  })
+})
+
+describe('deferred equation scheduling', () => {
+  it('mounts no more than one equation per idle callback', () => {
+    const originalRequestIdleCallback = window.requestIdleCallback
+    const frames = []
+    window.requestIdleCallback = callback => {
+      frames.push(callback)
+      return frames.length
+    }
+
+    const first = jest.fn()
+    const second = jest.fn()
+    const third = jest.fn()
+    scheduleDeferredEquationRender(first)
+    scheduleDeferredEquationRender(second)
+    scheduleDeferredEquationRender(third)
+
+    expect(first).not.toHaveBeenCalled()
+    frames.shift()()
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).not.toHaveBeenCalled()
+    expect(third).not.toHaveBeenCalled()
+
+    frames.shift()()
+    expect(second).toHaveBeenCalledTimes(1)
+    expect(third).not.toHaveBeenCalled()
+
+    frames.shift()()
+    expect(third).toHaveBeenCalledTimes(1)
+    window.requestIdleCallback = originalRequestIdleCallback
   })
 })

@@ -208,7 +208,7 @@ export default function LazyImage({
     onClick,
     // 性能优化属性
     loading: isEager ? 'eager' : 'lazy',
-    fetchpriority: priority ? 'high' : fetchPriority || undefined,
+    fetchPriority: priority ? 'high' : fetchPriority || undefined,
     decoding: 'async',
     // Do not leak the blog domain to image hosts. This also prevents generic
     // hotlink-protection rules from blocking custom CDN and Vercel domains.
@@ -243,7 +243,7 @@ export default function LazyImage({
             href={optimizedImageSrc}
             imageSrcSet={srcSet}
             imageSizes={imgProps.sizes}
-            fetchpriority='high'
+            fetchPriority='high'
             referrerPolicy={referrerPolicy}
           />
         </Head>

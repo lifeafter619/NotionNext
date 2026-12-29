@@ -55,7 +55,7 @@ export default function SlideOver(props) {
     <Transition.Root show={open} as={Fragment}>
       <Dialog as='div' className='relative z-20' onClose={setOpen}>
         <Transition.Child
-          as={Fragment}
+          as='div'
           enter='ease-in-out duration-500'
           enterFrom='opacity-0'
           enterTo='opacity-100'
@@ -69,16 +69,18 @@ export default function SlideOver(props) {
           <div className='absolute inset-0 overflow-hidden'>
             <div className='pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-6 sm:pl-10'>
               <Transition.Child
-                as={Fragment}
+                as='div'
                 enter='transform transition ease-in-out duration-500 sm:duration-700'
                 enterFrom='translate-x-full'
                 enterTo='translate-x-0'
                 leave='transform transition ease-in-out duration-500 sm:duration-700'
                 leaveFrom='translate-x-0'
                 leaveTo='translate-x-full'>
-                <Dialog.Panel className='pointer-events-auto relative w-[min(24rem,calc(100vw-1.5rem))] max-w-md'>
+                <Dialog.Panel
+                  as='div'
+                  className='pointer-events-auto relative w-[min(24rem,calc(100vw-1.5rem))] max-w-md'>
                   <Transition.Child
-                    as={Fragment}
+                    as='div'
                     enter='ease-in-out duration-500'
                     enterFrom='opacity-0'
                     enterTo='opacity-100'

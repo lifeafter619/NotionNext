@@ -168,17 +168,6 @@
   flex-direction: column;
 }
 
-/* 长文章性能优化：跳过视口外重型内容块的布局与绘制，降低长文首屏与滚动卡顿 */
-#notion-article .notion-page-content-inner > .notion-code,
-#notion-article .notion-page-content-inner > .notion-asset-wrapper,
-#notion-article .notion-page-content-inner > .notion-callout,
-#notion-article .notion-page-content-inner > .notion-quote,
-#notion-article .notion-page-content-inner > .notion-table,
-#notion-article .notion-page-content-inner > .notion-collection {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 180px;
-}
-
 @media (min-width: 1300px) and (min-height: 300px) {
   .notion-page-content-has-aside {
     display: flex;
@@ -203,11 +192,54 @@
   align-items: flex-start;
 }
 
-/* 长文只在接近视口时绘制顶层 block，避免一次性布局整篇正文。 */
-.notion-article--long > .notion-page > :not(.notion-viewport),
-.notion-article--long .notion-page-content-inner > * {
+/* shortcut: fixed type estimates cannot predict each block's length, recalibrate if measured page-height drift grows. */
+#notion-article.notion-article--long > .notion-page > :not(.notion-viewport) {
   content-visibility: auto;
-  contain-intrinsic-size: auto 180px;
+  contain-intrinsic-size: auto 160px;
+}
+
+#notion-article.notion-article--long > .notion-page > .notion-text {
+  contain-intrinsic-size: auto 110px;
+}
+
+#notion-article.notion-article--long > .notion-page > .notion-code {
+  contain-intrinsic-size: auto 260px;
+}
+
+#notion-article.notion-article--long > .notion-page > .notion-h {
+  contain-intrinsic-size: auto 44px;
+}
+
+#notion-article.notion-article--long > .notion-page > .notion-list {
+  contain-intrinsic-size: auto 95px;
+}
+
+#notion-article.notion-article--long > .notion-page > .notion-asset-wrapper {
+  contain-intrinsic-size: auto 190px;
+}
+
+#notion-article.notion-article--long > .notion-page > .notion-quote {
+  contain-intrinsic-size: auto 205px;
+}
+
+#notion-article.notion-article--long > .notion-page > .notion-hr {
+  contain-intrinsic-size: auto 1px;
+}
+
+#notion-article.notion-article--long > .notion-page > .notion-simple-table {
+  contain-intrinsic-size: auto 600px;
+}
+
+#notion-article.notion-article--long > .notion-page > .notion-equation-placeholder {
+  contain-intrinsic-size: auto 40px;
+}
+
+#notion-article.notion-article--long > .notion-page > .notion-equation {
+  contain-intrinsic-size: auto 96px;
+}
+
+#notion-article.notion-article--long > .notion-page > .notion-callout {
+  contain-intrinsic-size: auto 210px;
 }
 
 .notion-aside {
