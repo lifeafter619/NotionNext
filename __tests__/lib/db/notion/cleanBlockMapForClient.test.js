@@ -476,6 +476,27 @@ describe('cleanBlockMapForClient', () => {
     expect(restored.block.source1.value.parent_id).toBe('other-page')
   })
 
+  it('shortens UUID block ids and restores them losslessly', () => {
+    const pageId = '123e4567-e89b-12d3-a456-426614174000'
+    const childId = '123e4567-e89b-12d3-a456-426614174001'
+    const blockMap = {
+      block: {
+        [pageId]: {
+          value: { id: pageId, type: 'page', content: [childId] }
+        },
+        [childId]: {
+          value: { id: childId, type: 'text', parent_id: pageId }
+        }
+      }
+    }
+
+    const compact = compactBlockMapForClient(blockMap)
+
+    expect(compact.__compact_block_id_encoding).toBe('uuid-base64url-v1')
+    expect(compact.__compact_block_ids[0].length).toBeLessThan(pageId.length)
+    expect(restoreCompactBlockMapForRender(compact)).toEqual(blockMap)
+  })
+
   it('compacts repeated block value keys and restores renderable records', () => {
     const blockMap = {
       block: {

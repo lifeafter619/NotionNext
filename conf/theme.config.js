@@ -1,33 +1,5 @@
-const THEMES = [
-  'claude',
-  'commerce',
-  'editorial',
-  'endspace',
-  'example',
-  'fukasawa',
-  'fuwari',
-  'game',
-  'gitbook',
-  'heo',
-  'hexo',
-  'landing',
-  'magzine',
-  'matery',
-  'medium',
-  'movie',
-  'nav',
-  'next',
-  'nobelium',
-  'opc',
-  'photo',
-  'plog',
-  'proxio',
-  'simple',
-  'starter',
-  'tangly',
-  'thoughtlite',
-  'typography',
-  'xuhome'
-]
+// This branch is the single-site blog build. Keeping one theme in the runtime
+// registry avoids shipping metadata and loaders for unrelated templates.
+const THEMES = ['heo']
 
 module.exports = { THEMES }
