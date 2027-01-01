@@ -24,11 +24,6 @@ import Artalk from './Artalk'
 const Comment = ({ frontMatter, className }) => {
   const router = useRouter()
   const articleId = frontMatter?.id
-  const blockCount = Number.isFinite(frontMatter?.articleMeta?.blockCount)
-    ? frontMatter.articleMeta.blockCount
-    : Array.isArray(frontMatter?.blockMap?.__compact_block_ids)
-      ? frontMatter.blockMap.__compact_block_ids.length
-      : Object.keys(frontMatter?.blockMap?.block || {}).length
   const [loadedCommentId, setLoadedCommentId] = useState(null)
   const shouldLoad = Boolean(articleId && loadedCommentId === articleId)
   const commentRef = useRef(null)
@@ -64,8 +59,8 @@ const Comment = ({ frontMatter, className }) => {
           }
         })
       },
-      // 提前 500px 触发，用户接近评论区之前就开始加载
-      { rootMargin: '500px' }
+      // 提前 800px 触发，用户接近评论区之前就开始加载
+      { rootMargin: '800px' }
     )
 
     if (target) {
@@ -77,10 +72,9 @@ const Comment = ({ frontMatter, className }) => {
     }
   }, [articleId])
 
-  // 空闲预热路径：文章内容与图片加载完成后，浏览器空闲时挂载评论。
-  // 用户滚到评论区时评论资源多已就绪，几乎秒出。
+  // 空闲预热路径：文章内容与图片加载完成后，浏览器空闲时挂载评论（长文章也支持闲时预热，绝不阻塞首屏）。
   useEffect(() => {
-    if (!isBrowser || !articleId || blockCount >= 300) {
+    if (!isBrowser || !articleId) {
       return undefined
     }
 
@@ -98,7 +92,7 @@ const Comment = ({ frontMatter, className }) => {
     // 再在空闲时段挂载，绝不抢占首屏带宽与主线程
     const scheduleIdle = () => {
       if (typeof window.requestIdleCallback === 'function') {
-        idleHandle = window.requestIdleCallback(mount, { timeout: 4000 })
+        idleHandle = window.requestIdleCallback(mount, { timeout: 3000 })
       } else {
         fallbackTimer = window.setTimeout(mount, 1500)
       }
@@ -120,7 +114,7 @@ const Comment = ({ frontMatter, className }) => {
         window.clearTimeout(fallbackTimer)
       }
     }
-  }, [articleId, blockCount])
+  }, [articleId])
 
   useEffect(() => {
     if (!isBrowser || !router.isReady) {

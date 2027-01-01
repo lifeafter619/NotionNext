@@ -301,6 +301,49 @@ const Style = () => {
         overflow: visible;
       }
 
+      #theme-heo #notion-article[style*='--heo-article-font-size'],
+      #theme-heo #notion-article[style*='--heo-article-font-size'] .notion {
+        font-size: var(--heo-article-font-size) !important;
+      }
+
+      #theme-heo .heo-font-slider {
+        -webkit-appearance: none;
+        appearance: none;
+        background: transparent;
+      }
+
+      #theme-heo .heo-font-slider::-webkit-slider-runnable-track {
+        height: 4px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.35);
+      }
+
+      #theme-heo .heo-font-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 9999px;
+        background: #ffffff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+        margin-top: -7px;
+      }
+
+      #theme-heo .heo-font-slider::-moz-range-track {
+        height: 4px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.35);
+      }
+
+      #theme-heo .heo-font-slider::-moz-range-thumb {
+        width: 18px;
+        height: 18px;
+        border: 0;
+        border-radius: 9999px;
+        background: #ffffff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      }
+
       #theme-heo .heo-post-cover {
         aspect-ratio: var(--heo-post-cover-aspect-ratio);
       }

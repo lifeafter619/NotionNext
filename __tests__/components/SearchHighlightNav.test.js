@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import SearchHighlightNav from '@/components/SearchHighlightNav'
 
 const mockReplaceSearchResult = jest.fn()
@@ -165,5 +165,42 @@ describe('SearchHighlightNav', () => {
       'mouseup',
       mouseUpHandler
     )
+  })
+
+  it('highlights immediately on first mount with initialKeyword and renders mobile bottom locator controls', async () => {
+    mockRouterQuery = {}
+    mockRouterAsPath = '/post'
+    const article = document.getElementById('notion-article')
+    article.textContent = 'First match alpha and second alpha'
+    mockReplaceSearchResult.mockImplementation(async ({ doms }) => {
+      doms.innerHTML =
+        'First match <span class="search-highlight">alpha</span> and second <span class="search-highlight">alpha</span>'
+    })
+
+    const rafSpy = jest
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation(cb => {
+        cb(0)
+        return 1
+      })
+
+    try {
+      render(<SearchHighlightNav initialKeyword='alpha' />)
+
+      await waitFor(() => {
+        expect(screen.getByText('1/2')).toBeInTheDocument()
+      })
+      expect(
+        screen.getByRole('region', { name: '文中搜索与定位' })
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: '上一个匹配' })
+      ).toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: '下一个匹配' })
+      ).toBeInTheDocument()
+    } finally {
+      rafSpy.mockRestore()
+    }
   })
 })

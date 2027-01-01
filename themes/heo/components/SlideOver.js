@@ -2,6 +2,7 @@ import { useGlobal } from '@/lib/global'
 import SmartLink from './HeoLink'
 import { useRouter } from 'next/router'
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { MenuListSide } from './MenuListSide'
 import TagGroups from './TagGroups'
 import { siteConfig } from '@/lib/config'
@@ -9,15 +10,16 @@ import CONFIG from '../config'
 import DarkModeButton from './DarkModeButton'
 
 /**
- * 侧边抽屉（零外部 UI 库依赖，替代 @headlessui/react 减少移动端抽屉 JS 体积）
+ * 侧边抽屉（零外部 UI 库依赖，通过 Portal 挂载到 document.body，避免被 nav 的 backdrop-filter 截断）
  * 移动端的菜单在这里
  */
 export default function SlideOver(props) {
   const { cRef, tagOptions, openSignal = 0 } = props
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => openSignal > 0)
   const { locale } = useGlobal()
   const router = useRouter()
   const closeBtnRef = useRef(null)
+  const prevAsPathRef = useRef(router.asPath)
   const showDarkMode = siteConfig('HEO_WIDGET_DARK_MODE', true, CONFIG)
 
   const toggleSlideOvers = useCallback(() => {
@@ -33,7 +35,10 @@ export default function SlideOver(props) {
   )
 
   useEffect(() => {
-    setOpen(false)
+    if (prevAsPathRef.current !== router.asPath) {
+      prevAsPathRef.current = router.asPath
+      setOpen(false)
+    }
   }, [router.asPath])
 
   useEffect(() => {
@@ -63,14 +68,14 @@ export default function SlideOver(props) {
     }
   }, [open])
 
-  if (!open) return null
+  if (!open || typeof document === 'undefined') return null
 
-  return (
+  return createPortal(
     <div
       role='dialog'
       aria-modal='true'
       aria-label='移动端导航菜单'
-      className='fixed inset-0 z-50 flex justify-end'>
+      className='fixed inset-0 z-[100] flex justify-end'>
       {/* 背景遮罩 */}
       <div
         aria-hidden='true'
@@ -79,7 +84,7 @@ export default function SlideOver(props) {
       />
 
       {/* 抽屉面板 */}
-      <div className='relative z-10 flex h-full w-[min(22rem,calc(100vw-2rem))] max-w-md flex-col border-l border-black/10 bg-[var(--heo-color-card)] shadow-[var(--geist-shadow-float)] dark:border-white/10 dark:bg-[var(--heo-color-bg-dark)] pb-[env(safe-area-inset-bottom)]'>
+      <div className='relative z-10 flex h-full h-[100dvh] w-[min(22rem,calc(100vw-2rem))] max-w-md flex-col border-l border-black/10 bg-[var(--heo-color-card)] shadow-[var(--geist-shadow-float)] dark:border-white/10 dark:bg-[var(--heo-color-bg-dark)] pb-[env(safe-area-inset-bottom)]'>
         {/* 抽屉顶栏 */}
         <div className='flex items-center justify-between border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.08]'>
           <span className='text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100'>
@@ -96,7 +101,7 @@ export default function SlideOver(props) {
         </div>
 
         {/* 抽屉内容 */}
-        <div className='flex-1 overflow-y-auto px-5 py-5 space-y-6 text-zinc-900 dark:text-zinc-100'>
+        <div className='flex-1 overflow-y-auto overscroll-contain px-5 py-5 space-y-6 text-zinc-900 dark:text-zinc-100'>
           {showDarkMode && (
             <section className='space-y-2.5'>
               <div className='text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400'>
@@ -125,7 +130,8 @@ export default function SlideOver(props) {
           </section>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

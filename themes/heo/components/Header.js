@@ -176,17 +176,17 @@ const Header = props => {
               <i aria-hidden='true' className='fas fa-bars text-sm' />
             </button>
           </div>
-
-          {/* 右边侧拉抽屉 */}
-          {showSlideOver && (
-            <SlideOver
-              cRef={slideOverRef}
-              openSignal={slideOverOpenSignal}
-              {...props}
-            />
-          )}
         </div>
       </nav>
+
+      {/* 右边侧拉抽屉（置于 nav 外并通过 Portal 挂载到 body，避免 nav 的 backdrop-filter 截断 fixed 定位） */}
+      {showSlideOver && (
+        <SlideOver
+          cRef={slideOverRef}
+          openSignal={slideOverOpenSignal}
+          {...props}
+        />
+      )}
     </>
   )
 }

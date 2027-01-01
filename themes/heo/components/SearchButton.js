@@ -3,7 +3,7 @@ import { useGlobal } from '@/lib/global'
 import { isAlgoliaSearchEnabled } from '@/lib/plugins/algoliaConfig'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { withHeoSubPath } from '../utils/path'
 
 const AlgoliaSearchModal = dynamic(
@@ -21,11 +21,7 @@ export default function SearchButton(props) {
   const searchModal = useRef(null)
   const algoliaEnabled = isAlgoliaSearchEnabled(siteConfig)
   const [mountAlgoliaModal, setMountAlgoliaModal] = useState(false)
-
-  useEffect(() => {
-    if (!algoliaEnabled || !mountAlgoliaModal) return
-    searchModal.current?.openSearch?.()
-  }, [algoliaEnabled, mountAlgoliaModal])
+  const [openSignal, setOpenSignal] = useState(0)
 
   function handleSearch() {
     if (algoliaEnabled) {
@@ -33,6 +29,7 @@ export default function SearchButton(props) {
         searchModal.current.openSearch()
       } else {
         setMountAlgoliaModal(true)
+        setOpenSignal(signal => signal + 1)
       }
     } else {
       router.push(withHeoSubPath('/search'))
@@ -50,7 +47,11 @@ export default function SearchButton(props) {
         <i title={locale.NAV.SEARCH} className='fa-solid fa-magnifying-glass' />
       </button>
       {algoliaEnabled && mountAlgoliaModal && (
-        <AlgoliaSearchModal cRef={searchModal} {...props} />
+        <AlgoliaSearchModal
+          cRef={searchModal}
+          openSignal={openSignal}
+          {...props}
+        />
       )}
     </>
   )

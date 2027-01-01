@@ -14,9 +14,33 @@ import {
 import SmartLink from './HeoLink'
 import WavesArea from './WavesArea'
 import { useRouter } from 'next/router'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 const COVER_LOAD_TIMEOUT_MS = 1500
+const MIN_ARTICLE_FONT_SIZE = 15
+const MAX_ARTICLE_FONT_SIZE = 26
+const DEFAULT_ARTICLE_FONT_SIZE = 19
+const ARTICLE_FONT_SIZE_STORAGE_KEY = 'heo-article-font-size'
+
+function clampArticleFontSize(value) {
+  const num = Math.round(Number(value))
+  if (!Number.isFinite(num)) return DEFAULT_ARTICLE_FONT_SIZE
+  return Math.min(MAX_ARTICLE_FONT_SIZE, Math.max(MIN_ARTICLE_FONT_SIZE, num))
+}
+
+function applyArticleFontSizeToDom(val) {
+  if (typeof document === 'undefined') return
+  const size = clampArticleFontSize(val)
+  const article = document.getElementById('notion-article')
+  if (!article) return
+
+  article.style.setProperty('--heo-article-font-size', `${size}px`)
+  article.style.fontSize = `${size}px`
+  const notionElements = article.querySelectorAll('.notion')
+  notionElements.forEach(element => {
+    element.style.fontSize = `${size}px`
+  })
+}
 
 function getResourceOrigin(value) {
   try {
@@ -53,6 +77,70 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
   )
   const pendingFontSizeRef = useRef(null)
   const fontSizeFrameRef = useRef(null)
+  const rangeInputRef = useRef(null)
+  const searchInputRef = useRef(null)
+  const [fontSize, setFontSize] = useState(DEFAULT_ARTICLE_FONT_SIZE)
+
+  const postId = post?.id
+
+  useEffect(() => {
+    if (!postId || typeof window === 'undefined') return
+    let saved = DEFAULT_ARTICLE_FONT_SIZE
+    try {
+      const raw = window.localStorage.getItem(ARTICLE_FONT_SIZE_STORAGE_KEY)
+      if (raw !== null) {
+        saved = clampArticleFontSize(raw)
+      }
+    } catch {
+      saved = DEFAULT_ARTICLE_FONT_SIZE
+    }
+    setFontSize(saved)
+    if (saved !== DEFAULT_ARTICLE_FONT_SIZE) {
+      applyArticleFontSizeToDom(saved)
+    }
+  }, [postId])
+
+  const updateArticleFontSize = useCallback(value => {
+    const nextSize = clampArticleFontSize(value)
+    setFontSize(nextSize)
+    pendingFontSizeRef.current = nextSize
+
+    try {
+      window.localStorage.setItem(
+        ARTICLE_FONT_SIZE_STORAGE_KEY,
+        String(nextSize)
+      )
+    } catch {
+      // ignore storage errors in private mode
+    }
+
+    if (fontSizeFrameRef.current) return
+
+    let fired = false
+    const frameId = window.requestAnimationFrame(() => {
+      fired = true
+      fontSizeFrameRef.current = null
+      applyArticleFontSizeToDom(pendingFontSizeRef.current)
+    })
+    if (!fired) {
+      fontSizeFrameRef.current = frameId
+    }
+  }, [])
+
+  const updateFontSizeFromClientX = useCallback(
+    clientX => {
+      const input = rangeInputRef.current
+      if (!input || !Number.isFinite(clientX)) return
+      const rect = input.getBoundingClientRect()
+      if (!rect.width) return
+      const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
+      const rawValue =
+        MIN_ARTICLE_FONT_SIZE +
+        ratio * (MAX_ARTICLE_FONT_SIZE - MIN_ARTICLE_FONT_SIZE)
+      updateArticleFontSize(rawValue)
+    },
+    [updateArticleFontSize]
+  )
 
   useEffect(() => {
     if (!post) return
@@ -104,6 +192,8 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
       return
     }
 
+    searchInputRef.current?.blur?.()
+
     if (typeof window !== 'undefined') {
       window.dispatchEvent(
         new CustomEvent('notionnext:article-search', {
@@ -123,24 +213,6 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
       undefined,
       { shallow: true }
     )
-  }
-
-  const updateArticleFontSize = value => {
-    pendingFontSizeRef.current = value
-    if (fontSizeFrameRef.current) return
-
-    fontSizeFrameRef.current = window.requestAnimationFrame(() => {
-      fontSizeFrameRef.current = null
-      const val = pendingFontSizeRef.current
-      const article = document.getElementById('notion-article')
-      if (!article) return
-
-      article.style.fontSize = `${val}px`
-      const notionElements = article.querySelectorAll('.notion')
-      notionElements.forEach(element => {
-        element.style.fontSize = `${val}px`
-      })
-    })
   }
 
   return (
@@ -267,34 +339,67 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
               )}
 
               {/* 字体大小调节 */}
-              <div className='flex items-center justify-center gap-2 rounded-full bg-white/10 border border-white/15 backdrop-blur-md px-3 py-0.5 w-fit'>
-                <i aria-hidden='true' className='fa-solid fa-font text-[10px] opacity-80' />
+              <div className='flex items-center justify-center gap-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-md px-2 py-0.5 w-fit select-none'>
+                <button
+                  type='button'
+                  aria-label='减小正文字体'
+                  disabled={fontSize <= MIN_ARTICLE_FONT_SIZE}
+                  onClick={() => updateArticleFontSize(fontSize - 1)}
+                  className='flex h-8 w-8 lg:h-6 lg:w-6 items-center justify-center rounded-full text-white/85 hover:bg-white/15 active:bg-white/25 disabled:opacity-35 transition-colors cursor-pointer'>
+                  <i aria-hidden='true' className='fa-solid fa-font text-[10px]' />
+                </button>
                 <input
+                  ref={rangeInputRef}
                   type='range'
-                  min='15'
-                  max='26'
-                  defaultValue='19'
+                  min={MIN_ARTICLE_FONT_SIZE}
+                  max={MAX_ARTICLE_FONT_SIZE}
+                  value={fontSize}
                   step='1'
                   aria-label='调节正文字体大小'
-                  className='w-32 h-11 cursor-pointer accent-white lg:w-20 lg:h-5'
-                  onChange={e => {
-                    updateArticleFontSize(e.target.value)
+                  aria-valuetext={`${fontSize}px`}
+                  className='heo-font-slider w-28 h-11 lg:w-20 lg:h-6 cursor-pointer touch-none select-none'
+                  onInput={e => updateArticleFontSize(e.currentTarget.value)}
+                  onChange={e => updateArticleFontSize(e.currentTarget.value)}
+                  onTouchStart={e => {
+                    const touch = e.touches?.[0]
+                    if (touch) updateFontSizeFromClientX(touch.clientX)
+                  }}
+                  onTouchMove={e => {
+                    const touch = e.touches?.[0]
+                    if (touch) {
+                      e.preventDefault()
+                      updateFontSizeFromClientX(touch.clientX)
+                    }
                   }}
                 />
-                <i aria-hidden='true' className='fa-solid fa-font text-xs opacity-90' />
+                <button
+                  type='button'
+                  aria-label='增大正文字体'
+                  disabled={fontSize >= MAX_ARTICLE_FONT_SIZE}
+                  onClick={() => updateArticleFontSize(fontSize + 1)}
+                  className='flex h-8 w-8 lg:h-6 lg:w-6 items-center justify-center rounded-full text-white/90 hover:bg-white/15 active:bg-white/25 disabled:opacity-35 transition-colors cursor-pointer'>
+                  <i aria-hidden='true' className='fa-solid fa-font text-xs' />
+                </button>
+                <span className='pr-1.5 text-[11px] font-medium tabular-nums text-white/75'>
+                  {fontSize}px
+                </span>
               </div>
 
               {/* 文章内搜索框 */}
               <div className='flex items-center justify-center w-full sm:w-auto'>
                 <div className='relative group'>
                   <input
+                    ref={searchInputRef}
                     type='text'
+                    inputMode='search'
+                    enterKeyHint='search'
                     placeholder='在文中搜索...'
                     aria-label='在文中搜索'
                     className='w-60 h-11 lg:h-8 lg:w-36 lg:focus:w-48 max-w-[calc(100vw-3rem)] transition-[width,background-color,border-color] duration-200 pl-3.5 pr-12 lg:pr-8 py-2 text-base lg:text-xs appearance-none bg-white/10 focus:bg-white/15 border border-white/20 focus:border-white/40 backdrop-blur-md rounded-full outline-none text-white placeholder:text-white/60'
                     onKeyDown={e => {
                       if (e.key === 'Enter') {
-                        searchInArticle(e.target.value)
+                        e.preventDefault()
+                        searchInArticle(e.currentTarget.value)
                       }
                     }}
                   />
@@ -302,9 +407,8 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
                     type='button'
                     aria-label='在文中搜索'
                     className='fa-solid fa-magnifying-glass absolute right-0 lg:right-1 top-1/2 -translate-y-1/2 w-11 h-11 lg:w-6 lg:h-6 flex items-center justify-center text-white/80 hover:text-white text-sm md:text-xs cursor-pointer transition-colors'
-                    onClick={e => {
-                      const input = e.currentTarget.previousElementSibling
-                      searchInArticle(input.value)
+                    onClick={() => {
+                      searchInArticle(searchInputRef.current?.value || '')
                     }}>
                     <span className='sr-only'>在文中搜索</span>
                   </button>

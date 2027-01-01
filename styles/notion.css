@@ -2425,7 +2425,7 @@ html.dark .notion-property-multi_select-item {
   overflow: hidden;
 }
 
-/* 引用块 - 现代化设计 */
+/* 引用块 - 现代化设计（支持多级嵌套与移动端自适应） */
 .notion-quote {
   display: block;
   border-radius: var(--notion-rounded-radius);
@@ -2437,42 +2437,130 @@ html.dark .notion-property-multi_select-item {
   width: 100%;
   white-space: pre-wrap;
   word-break: break-word;
-  border-left: 4px solid var(--notion-blue);
-  padding: 1em 1.5em;
+  border-left: 3px solid var(--notion-blue);
+  padding: 0.85em 1.15em;
   margin: 12px 0;
   font-size: 1em;
-  font-style: italic;
+  font-style: normal;
+  line-height: 1.72;
   position: relative;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  transition: box-shadow 0.2s ease;
 }
 
-.notion-quote:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+@media (hover: hover) {
+  .notion-quote:hover {
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  }
 }
 
 .notion-quote::before {
   content: '"';
   position: absolute;
-  top: -8px;
-  left: 12px;
-  font-size: 3em;
+  top: -6px;
+  left: 10px;
+  font-size: 2.5em;
   color: var(--notion-blue);
-  opacity: 0.3;
+  opacity: 0.22;
   font-family: Georgia, serif;
   line-height: 1;
+  pointer-events: none;
 }
 
 .dark .notion-quote {
   background: linear-gradient(
     135deg,
-    rgba(45, 85, 115, 0.3) 0%,
-    rgba(85, 60, 120, 0.2) 100%
+    rgba(45, 85, 115, 0.28) 0%,
+    rgba(85, 60, 120, 0.18) 100%
   );
   border-left-color: rgba(100, 150, 200, 0.8);
+}
+
+/* 多级嵌套引用：去重阴影/装饰引号，收敛缩进与背景叠加 */
+.notion-quote .notion-quote {
+  margin: 8px 0 4px 0;
+  padding: 0.6em 0.85em;
+  border-left-width: 2px;
+  border-left-color: rgba(59, 130, 246, 0.5);
+  background: rgba(59, 130, 246, 0.05);
+  box-shadow: none;
+  border-radius: 6px;
+}
+
+.notion-quote .notion-quote::before {
+  display: none;
+}
+
+.dark .notion-quote .notion-quote {
+  background: rgba(255, 255, 255, 0.04);
+  border-left-color: rgba(147, 197, 253, 0.45);
+}
+
+.notion-quote .notion-quote .notion-quote {
+  margin: 6px 0 2px 0;
+  padding: 0.4em 0.65em;
+  background: transparent;
+  border-left-color: rgba(59, 130, 246, 0.35);
+  border-radius: 0;
+}
+
+.dark .notion-quote .notion-quote .notion-quote {
+  background: transparent;
+  border-left-color: rgba(147, 197, 253, 0.3);
+}
+
+.notion-quote .notion-text + .notion-text {
+  margin-top: 0.35em !important;
+}
+
+@media (max-width: 768px) {
+  .notion-quote {
+    padding: 0.7em 0.85em;
+    margin: 10px 0;
+  }
+
+  .notion-quote::before {
+    display: none;
+  }
+
+  .notion-quote .notion-quote {
+    padding: 0.5em 0.55em 0.5em 0.65em;
+    margin: 6px 0 2px 0;
+  }
+
+  .notion-quote .notion-quote .notion-quote {
+    padding: 0.35em 0.2em 0.35em 0.55em;
+    margin: 4px 0 2px 0;
+  }
+
+  .notion-text-children {
+    padding-left: 0.95em;
+  }
+
+  .notion-text-children .notion-text-children {
+    padding-left: 0.65em;
+  }
+
+  .notion-list-disc {
+    padding-inline-start: 1.25em;
+  }
+
+  .notion-list-numbered {
+    padding-inline-start: 1.35em;
+  }
+
+  .notion-list .notion-list-disc,
+  .notion-list .notion-list-numbered {
+    padding-inline-start: 1.05em;
+  }
+
+  .notion-callout {
+    padding: 0.7em 0.75em;
+  }
+
+  .notion-callout .notion-callout {
+    padding: 0.55em 0.6em;
+  }
 }
 
 /* 高亮/突出块 - Callout 现代化 */

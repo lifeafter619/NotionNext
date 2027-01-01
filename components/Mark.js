@@ -1,45 +1,5 @@
-import { loadExternalResource } from '@/lib/utils'
-
-let markJsLoadPromise = null
-const MARK_JS_LOAD_TIMEOUT = 3000
-
 function escapeSearchKeyword(search) {
   return String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
-function rejectAfterTimeout(ms) {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => reject(new Error('mark.js load timeout')), ms)
-  })
-}
-
-function runOnIdle() {
-  return new Promise(resolve => {
-    const done = () => resolve()
-
-    if (
-      typeof window === 'undefined' ||
-      typeof window.requestIdleCallback !== 'function'
-    ) {
-      setTimeout(done, 0)
-      return
-    }
-
-    window.requestIdleCallback(done, { timeout: 800 })
-  })
-}
-
-function ensureMarkScript() {
-  if (!markJsLoadPromise) {
-    markJsLoadPromise = loadExternalResource(
-      'https://cdnjs.cloudflare.com/ajax/libs/mark.js/8.11.1/mark.min.js',
-      'js'
-    ).catch(error => {
-      markJsLoadPromise = null
-      throw error
-    })
-  }
-  return markJsLoadPromise
 }
 
 function shouldSkipTextNode(node) {
@@ -47,7 +7,13 @@ function shouldSkipTextNode(node) {
   if (!parent) return true
   if (parent.closest('.search-highlight')) return true
 
-  const ignoredTags = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT'])
+  const ignoredTags = new Set([
+    'SCRIPT',
+    'STYLE',
+    'TEXTAREA',
+    'INPUT',
+    'NOSCRIPT'
+  ])
   return ignoredTags.has(parent.tagName)
 }
 
@@ -91,7 +57,12 @@ function markTextNode(node, regex, target) {
   return count
 }
 
-function markContainerFallback(container, regex, target) {
+function markContainerNative(container, regex, target) {
+  if (!container) return 0
+  if (typeof container.normalize === 'function') {
+    container.normalize()
+  }
+
   const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
   const textNodes = []
 
@@ -99,70 +70,51 @@ function markContainerFallback(container, regex, target) {
     textNodes.push(walker.currentNode)
   }
 
-  return textNodes.reduce(
+  const totalMatches = textNodes.reduce(
     (count, node) => count + markTextNode(node, regex, target),
     0
   )
+
+  target?.done?.(totalMatches)
+  return totalMatches
 }
 
 /**
- * Highlights search keywords in DOM safely without blocking main-thread work.
+ * Highlights search keywords in DOM synchronously via native TreeWalker.
+ * Avoids external CDN script loading timeouts and idle delays so first-click
+ * in-article searches highlight immediately.
  */
 export default async function replaceSearchResult({ doms, search, target }) {
   if (!doms || !search || !target || typeof window === 'undefined') {
-    return
+    return 0
   }
 
   const keyword = String(search).trim()
   if (!keyword) {
-    return
+    return 0
   }
 
   try {
-    await runOnIdle()
-
-    let Mark = window.Mark
-    if (!Mark) {
-      try {
-        await Promise.race([
-          ensureMarkScript(),
-          rejectAfterTimeout(MARK_JS_LOAD_TIMEOUT)
-        ])
-        Mark = window.Mark
-      } catch (error) {
-        console.warn('Search highlight falling back to native marker:', error)
-      }
-    }
-
     const regex = new RegExp(escapeSearchKeyword(keyword), 'gim')
 
-    const markContainer = container => {
-      if (!Mark) {
-        return Promise.resolve(markContainerFallback(container, regex, target))
-      }
-
-      return new Promise(resolve => {
-        const originalDone = target.done
-
-        const options = {
-          ...target,
-          done: totalMatches => {
-            originalDone?.(totalMatches)
-            resolve(totalMatches)
-          }
-        }
-
-        const instance = new Mark(container)
-        instance.markRegExp(regex, options)
-      })
+    if (
+      typeof HTMLCollection !== 'undefined' &&
+      doms instanceof HTMLCollection
+    ) {
+      return Array.from(doms).map(container =>
+        markContainerNative(container, regex, target)
+      )
     }
 
-    if (doms instanceof HTMLCollection) {
-      return await Promise.all(Array.from(doms).map(markContainer))
-    } else {
-      return await markContainer(doms)
+    if (Array.isArray(doms)) {
+      return doms.map(container =>
+        markContainerNative(container, regex, target)
+      )
     }
+
+    return markContainerNative(doms, regex, target)
   } catch (error) {
     console.error('Search highlight failed:', error)
+    return 0
   }
 }

@@ -88,13 +88,29 @@ const LayoutSlug = props => {
       const kw = event?.detail?.keyword
       if (kw) setPendingSearchKeyword(String(kw))
     }
+    const handleArticleSearchClose = () => {
+      setPendingSearchKeyword('')
+    }
     window.addEventListener('notionnext:article-search', handleArticleSearch)
-    return () =>
+    window.addEventListener(
+      'notionnext:article-search-close',
+      handleArticleSearchClose
+    )
+    return () => {
       window.removeEventListener(
         'notionnext:article-search',
         handleArticleSearch
       )
+      window.removeEventListener(
+        'notionnext:article-search-close',
+        handleArticleSearchClose
+      )
+    }
   }, [])
+
+  useEffect(() => {
+    setPendingSearchKeyword('')
+  }, [postIdentity])
 
   const commentEnable =
     post?.comment !== 'Hide' && isHeoCommentServiceConfigured()
@@ -109,27 +125,72 @@ const LayoutSlug = props => {
       (typeof router.asPath === 'string' && router.asPath.includes('keyword='))
   )
 
+  // 两条路径触发文章底部与评论区挂载（任一满足即可）：
+  // 1. 滚动路径：接近文章底部（800px rootMargin）时立即挂载；
+  // 2. 闲时路径：window load 完成后在浏览器空闲时段预热挂载，避免用户滑到底部才开始加载评论。
   useEffect(() => {
-    if (!postIdentity) return
-    if (typeof IntersectionObserver !== 'function') {
-      setRecommendedPostId(postIdentity)
-      return
+    if (!postIdentity || !isBrowser) return undefined
+
+    let cancelled = false
+    let idleHandle = null
+    let fallbackTimer = null
+    let observer = null
+
+    const activate = () => {
+      if (cancelled) return
+      setRecommendedPostId(current =>
+        current === postIdentity ? current : postIdentity
+      )
+      observer?.disconnect()
     }
 
-    const observer = new IntersectionObserver(
+    if (typeof IntersectionObserver !== 'function') {
+      activate()
+      return undefined
+    }
+
+    observer = new IntersectionObserver(
       entries => {
-        if (entries[0].isIntersecting) {
-          setRecommendedPostId(postIdentity)
-          observer.disconnect()
+        if (entries[0]?.isIntersecting) {
+          activate()
         }
       },
-      { threshold: 0.1, rootMargin: '500px' }
+      { threshold: 0.05, rootMargin: '800px' }
     )
     const target = document.getElementById('article-end-observer')
     if (target) {
       observer.observe(target)
     }
-    return () => observer.disconnect()
+
+    const scheduleIdle = () => {
+      if (cancelled) return
+      if (typeof window.requestIdleCallback === 'function') {
+        idleHandle = window.requestIdleCallback(activate, { timeout: 2500 })
+      } else {
+        fallbackTimer = window.setTimeout(activate, 1200)
+      }
+    }
+
+    if (document.readyState === 'complete') {
+      scheduleIdle()
+    } else {
+      window.addEventListener('load', scheduleIdle, { once: true })
+    }
+
+    return () => {
+      cancelled = true
+      observer?.disconnect()
+      window.removeEventListener('load', scheduleIdle)
+      if (
+        idleHandle !== null &&
+        typeof window.cancelIdleCallback === 'function'
+      ) {
+        window.cancelIdleCallback(idleHandle)
+      }
+      if (fallbackTimer !== null) {
+        window.clearTimeout(fallbackTimer)
+      }
+    }
   }, [postIdentity])
 
   useEffect(() => {
@@ -156,7 +217,7 @@ const LayoutSlug = props => {
         {!lock && post && (
           <div className='mx-auto md:w-full md:px-5'>
             <article id='article-wrapper'>
-              <section className='p-5 sm:p-6 justify-center mx-auto'>
+              <section className='px-4 py-5 sm:p-6 justify-center mx-auto'>
                 <ArticleExpirationNotice post={post} />
                 {post.aiSummary && <AISummary aiSummary={post.aiSummary} />}
                 {hasWWAds && <WWAds orientation='horizontal' className='w-full' />}
@@ -181,7 +242,13 @@ const LayoutSlug = props => {
             </article>
 
             {fullWidth || !commentEnable || !post ? null : (
-              <div id='post-comments' className='px-5'>
+              <div
+                id='post-comments'
+                className='px-4 sm:px-5'
+                style={{
+                  contentVisibility: 'auto',
+                  containIntrinsicSize: '1px 600px'
+                }}>
                 <div className={`${showRecommended ? '' : 'hidden'}`}>
                   <hr className='my-4 border-dashed' />
                   {hasAdsense && (

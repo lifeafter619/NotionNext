@@ -58,11 +58,13 @@ const SORT_OPTIONS = [
  * 打开方式 cRef.current.openSearch()
  * https://www.algolia.com/doc/api-reference/search-api-parameters/
  */
-export default function AlgoliaSearchModal({ cRef }) {
+export default function AlgoliaSearchModal({ cRef, openSignal = 0 }) {
   const algoliaConfig = getAlgoliaSearchConfig(siteConfig)
   const algoliaEnabled = hasAlgoliaSearchConfig(algoliaConfig)
   const [searchResults, setSearchResults] = useState([])
-  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [isModalOpen, setIsModalOpen] = useState(
+    () => Boolean(algoliaEnabled && openSignal > 0)
+  )
   const [page, setPage] = useState(0)
   const [keyword, setKeyword] = useState(null)
   const [totalPage, setTotalPage] = useState(0)
@@ -185,12 +187,23 @@ export default function AlgoliaSearchModal({ cRef }) {
     if (inputRef.current) inputRef.current.value = ''
   }
 
+  const prevAsPathRef = useRef(router.asPath)
+
   /**
    * 页面路径变化后，自动关闭此modal
    */
   useEffect(() => {
-    setIsModalOpen(false)
+    if (prevAsPathRef.current !== router.asPath) {
+      prevAsPathRef.current = router.asPath
+      setIsModalOpen(false)
+    }
   }, [router.asPath])
+
+  useEffect(() => {
+    if (openSignal > 0 && algoliaEnabled && !restoringFocusRef.current) {
+      setIsModalOpen(true)
+    }
+  }, [openSignal, algoliaEnabled])
 
   useEffect(() => {
     if (!algoliaEnabled && isModalOpen) setIsModalOpen(false)

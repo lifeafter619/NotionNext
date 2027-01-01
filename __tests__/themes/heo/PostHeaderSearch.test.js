@@ -92,9 +92,55 @@ describe('heo PostHeader article search', () => {
     const { container } = render(<PostHeader post={post} siteInfo={{}} />)
     expect(container.querySelector('#post-info')).toHaveClass('relative')
     expect(screen.getByRole('heading')).toHaveClass('[overflow-wrap:anywhere]')
-    expect(screen.getByRole('slider')).toHaveClass('h-11')
+    expect(screen.getByRole('slider')).toHaveClass('h-11', 'touch-none')
     expect(screen.getByRole('textbox')).toHaveClass('h-11', 'text-base')
-    expect(screen.getByRole('button')).toHaveClass('h-11', 'w-11')
+    expect(screen.getByRole('button', { name: '在文中搜索' })).toHaveClass(
+      'h-11',
+      'w-11'
+    )
+  })
+
+  it('updates article font size via touch drag and stepper buttons on mobile', () => {
+    const rafSpy = jest
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation(cb => {
+        cb(0)
+        return 1
+      })
+
+    const article = document.createElement('div')
+    article.id = 'notion-article'
+    const notion = document.createElement('div')
+    notion.className = 'notion'
+    article.appendChild(notion)
+    document.body.appendChild(article)
+
+    try {
+      render(<PostHeader post={post} siteInfo={{}} />)
+      const slider = screen.getByRole('slider')
+      slider.getBoundingClientRect = () => ({
+        left: 0,
+        width: 100,
+        top: 0,
+        height: 44,
+        right: 100,
+        bottom: 44
+      })
+
+      fireEvent.touchStart(slider, { touches: [{ clientX: 100 }] })
+      expect(article.style.fontSize).toBe('26px')
+      expect(notion.style.fontSize).toBe('26px')
+      expect(article.style.getPropertyValue('--heo-article-font-size')).toBe(
+        '26px'
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: '减小正文字体' }))
+      expect(article.style.fontSize).toBe('25px')
+      expect(notion.style.fontSize).toBe('25px')
+    } finally {
+      article.remove()
+      rafSpy.mockRestore()
+    }
   })
 
   it('updates keyword query with shallow client-side routing when pressing Enter', () => {

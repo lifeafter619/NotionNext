@@ -114,4 +114,19 @@ describe('heo SlideOver open signal', () => {
     })
     expect(screen.queryByText('Dark mode')).not.toBeInTheDocument()
   })
+
+  it('portals the mobile drawer into document.body so fixed positioning is not clipped by nav backdrop-filter', async () => {
+    const { container } = render(
+      <div data-testid='nav-wrapper'>
+        <SlideOver cRef={{ current: null }} openSignal={1} tagOptions={[]} />
+      </div>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+    const dialog = screen.getByRole('dialog')
+    expect(container.contains(dialog)).toBe(false)
+    expect(dialog.parentElement).toBe(document.body)
+  })
 })
