@@ -232,31 +232,37 @@ export default function VisitorInfoCard() {
   }, [])
 
   return (
-    <Card className='bg-white dark:bg-[#1e1e1e] hover:border-indigo-600 dark:hover:border-yellow-600 duration-200 dark:border-gray-700'>
-      <div className='flex flex-col space-y-3 p-2'>
+    <Card className='dark:text-zinc-100'>
+      <div className='flex flex-col space-y-2.5'>
         {/* 标题 */}
-        <div className='flex items-center space-x-2 text-indigo-600 dark:text-yellow-500'>
-          <svg
-            className='w-5 h-5'
-            fill='none'
-            stroke='currentColor'
-            viewBox='0 0 24 24'>
-            <path
-              strokeLinecap='round'
-              strokeLinejoin='round'
-              strokeWidth={2}
-              d='M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'
-            />
-          </svg>
-          <span className='font-bold text-sm'>访客信息</span>
+        <div className='flex items-center justify-between pb-2 border-b border-black/[0.06] dark:border-white/[0.08]'>
+          <div className='flex items-center gap-2 text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)]'>
+            <svg
+              aria-hidden='true'
+              className='w-4 h-4'
+              fill='none'
+              stroke='currentColor'
+              viewBox='0 0 24 24'>
+              <path
+                strokeLinecap='round'
+                strokeLinejoin='round'
+                strokeWidth={2}
+                d='M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'
+              />
+            </svg>
+            <span className='font-semibold text-sm tracking-tight'>访客信息</span>
+          </div>
+          <span className='text-[11px] font-medium text-zinc-400 tabular-nums'>
+            {clockState.currentTime}
+          </span>
         </div>
 
         {/* 时间问候语 */}
-        <div className='flex items-center space-x-2 text-gray-700 dark:text-gray-300'>
-          <span className='text-lg'>🕐</span>
-          <span className='text-sm'>
-            现在是
-            <span className='font-semibold text-indigo-600 dark:text-yellow-500'>
+        <div className='flex items-center gap-2 text-zinc-600 dark:text-zinc-300 text-xs sm:text-sm'>
+          <span aria-hidden='true' className='text-base'>🕐</span>
+          <span>
+            现在是{' '}
+            <span className='font-semibold tabular-nums text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)]'>
               {clockState.currentTime}
             </span>
             ，{clockState.greeting}
@@ -264,42 +270,42 @@ export default function VisitorInfoCard() {
         </div>
 
         {/* IP属地 */}
-        <div className='flex items-center space-x-2 text-gray-700 dark:text-gray-300'>
-          <span className='text-lg'>📍</span>
+        <div className='flex items-center gap-2 text-zinc-600 dark:text-zinc-300 text-xs sm:text-sm'>
+          <span aria-hidden='true' className='text-base'>📍</span>
           {locationEnabled ? (
-            <span className='text-sm'>
-              欢迎来自
-              <span className='font-semibold text-indigo-600 dark:text-yellow-500'>
+            <span>
+              欢迎来自{' '}
+              <span className='font-semibold text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)]'>
                 {location || '加载中...'}
-              </span>
+              </span>{' '}
               的朋友来访~
             </span>
           ) : (
-            <span className='text-sm'>欢迎您的来访~</span>
+            <span>欢迎您的来访~</span>
           )}
         </div>
 
         {/* 阅读时间 */}
-        <div className='flex items-center space-x-2 text-gray-700 dark:text-gray-300'>
-          <span className='text-lg'>📖</span>
-          <span className='text-sm'>
-            您已经阅读了
-            <span className='font-semibold text-indigo-600 dark:text-yellow-500'>
+        <div className='flex items-center gap-2 text-zinc-600 dark:text-zinc-300 text-xs sm:text-sm'>
+          <span aria-hidden='true' className='text-base'>📖</span>
+          <span>
+            您已经阅读了{' '}
+            <span className='font-semibold tabular-nums text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)]'>
               {readingTime}
-            </span>
+            </span>{' '}
             分钟，谢谢~
           </span>
         </div>
 
         {/* 累计浏览量 */}
-        <div className='flex items-center space-x-2 text-gray-700 dark:text-gray-300'>
-          <span className='text-lg'>👥</span>
-          <span className='text-sm'>
+        <div className='flex items-center gap-2 text-zinc-600 dark:text-zinc-300 text-xs sm:text-sm'>
+          <span aria-hidden='true' className='text-base'>👥</span>
+          <span>
             本站内容已被浏览{' '}
-            <span className='font-semibold text-indigo-600 dark:text-yellow-500'>
+            <span className='font-semibold tabular-nums text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)]'>
               {pageViews}
-            </span>
-            {' '}次
+            </span>{' '}
+            次
           </span>
         </div>
       </div>

@@ -46,7 +46,7 @@ export default function SearchButton(props) {
         onClick={handleSearch}
         title={locale.NAV.SEARCH}
         aria-label={locale.NAV.SEARCH}
-        className='cursor-pointer hover:bg-black hover:bg-opacity-10 rounded-full w-10 h-10 flex justify-center items-center duration-200 transition-all'>
+        className='cursor-pointer hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full w-9 h-9 flex justify-center items-center duration-150 transition-colors'>
         <i title={locale.NAV.SEARCH} className='fa-solid fa-magnifying-glass' />
       </button>
       {algoliaEnabled && mountAlgoliaModal && (

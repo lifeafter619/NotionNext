@@ -17,7 +17,6 @@ const NotionIcon = ({
   }
 
   if (iconValue.startsWith('http') || iconValue.startsWith('data:')) {
-    // 这里优先使用传入的 className
     return (
       <LazyImage
         src={iconValue}
@@ -29,8 +28,12 @@ const NotionIcon = ({
     )
   }
 
-  // 对于 emoji 或 svg，设置默认 className，也可以传递不同的样式
-  return <span className={`inline-block ${className}`}>{iconValue}</span>
+  // Emoji 图标按自然行高与基线光学居中，避免固定宽高压低 emoji 造成标题偏上
+  return (
+    <span className='inline-block leading-none align-[-0.06em] mr-1.5 select-none'>
+      {iconValue}
+    </span>
+  )
 }
 
 export default NotionIcon

@@ -80,21 +80,21 @@ export default function ReadingProgress({ title }) {
         aria-label={`${accessibleTitle}，阅读进度 ${scrollPercentage}%，返回顶部`}
         data-scroll-percentage={scrollPercentage}
         onClick={handleScrollTop}
-        className={`${scrollPercentage > 0 ? 'w-10 h-10 ' : 'w-0 h-0 opacity-0'} group cursor-pointer  hover:bg-black hover:bg-opacity-10 rounded-full flex justify-center items-center duration-200 transition-all`}>
-        <ArrowSmallUp className={'w-5 h-5 hidden group-hover:block'} />
-        <div className='group-hover:hidden text-xs flex justify-center items-center rounded-full w-6 h-6 bg-black text-white'>
+        className={`${scrollPercentage > 0 ? 'w-9 h-9 opacity-100' : 'w-0 h-0 opacity-0 overflow-hidden'} group cursor-pointer hover:bg-black/[0.06] dark:hover:bg-white/[0.1] rounded-full flex justify-center items-center duration-200 transition-[width,height,opacity,background-color]`}>
+        <ArrowSmallUp className={'w-4 h-4 hidden group-hover:block'} />
+        <div className='group-hover:hidden text-[11px] font-medium tabular-nums flex justify-center items-center rounded-full w-6 h-6 bg-zinc-900 text-white dark:bg-zinc-800 dark:text-zinc-100 dark:ring-1 dark:ring-white/15 shadow-sm'>
           {scrollPercentage < 100 ? (
             scrollPercentage
           ) : (
-            <ArrowSmallUp className={'w-5 h-5 fill-white'} />
+            <ArrowSmallUp className={'w-3.5 h-3.5'} />
           )}
         </div>
       </button>
 
       {showToast &&
         createPortal(
-          <div className='fixed bottom-20 md:bottom-10 left-0 right-0 mx-auto w-fit max-w-md z-[99] animate-fade-in'>
-            <div className='bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 px-5 py-4 flex items-center justify-between gap-3 min-w-[300px]'>
+          <div className='fixed bottom-20 md:bottom-8 left-0 right-0 mx-auto w-fit max-w-md z-[99] animate-fade-in px-4'>
+            <div className='bg-white/95 dark:bg-[#1f1f26]/95 backdrop-blur-md rounded-2xl shadow-[var(--geist-shadow-float)] border border-black/[0.08] dark:border-white/[0.1] px-4 py-3 flex items-center justify-between gap-3 min-w-[280px]'>
               <div className='flex items-center gap-2 flex-1 min-w-0'>
                 <svg
                   className='w-5 h-5 text-blue-500 shrink-0 self-start mt-0.5'

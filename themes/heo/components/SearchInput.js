@@ -91,9 +91,7 @@ const SearchInput = props => {
         ref={searchInputRef}
         type='text'
         aria-label={locale.SEARCH.ARTICLES}
-        className={
-          'outline-none w-full text-sm pl-5 pr-24 rounded-xl transition focus:shadow-lg font-normal leading-10 text-black dark:text-white bg-white dark:bg-gray-800 placeholder-gray-500 dark:placeholder-gray-400 border-2 border-gray-300 dark:border-gray-600 focus:border-blue-500 dark:focus:border-yellow-500 shadow-sm'
-        }
+        className='outline-none w-full text-sm pl-5 pr-24 rounded-xl transition-[border-color,box-shadow] duration-150 font-normal leading-10 text-zinc-900 dark:text-zinc-100 bg-[var(--heo-color-card)] dark:bg-[var(--heo-color-card-dark)] placeholder-zinc-400 dark:placeholder-zinc-500 border border-[var(--geist-border)] focus:border-[var(--heo-color-primary)] dark:focus:border-[var(--heo-color-accent)] shadow-[var(--geist-shadow-sm)] focus:shadow-[var(--geist-shadow-card)]'
         onKeyDown={handleKeyDown}
         onCompositionStart={lockSearchInput}
         onCompositionUpdate={lockSearchInput}

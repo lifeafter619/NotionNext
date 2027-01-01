@@ -1269,3 +1269,35 @@ test('supports Range requests (206 and 416) and zero-body HEAD on /f/ R2 files',
   assert.equal(invalidRange.headers.get('content-range'), 'bytes */6')
 })
 
+test('preserves original UTF-8 filename on /signed/ Notion files when upstream omits or mangles Content-Disposition', async () => {
+  globalThis.fetch = async () =>
+    new Response(new Uint8Array([1, 2, 3, 4]), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/zip',
+        'Content-Disposition':
+          'attachment; filename="123e4567-e89b-12d3-a456-426614174000.zip"',
+        'Content-Length': '4'
+      }
+    })
+
+  const originalName = '测试文档-2026.zip'
+  const encodedSource = encodeURIComponent(
+    `attachment:file-id:${originalName}`
+  )
+  const response = await worker.fetch(
+    new Request(
+      `https://cdn.example.com/signed/${encodedSource}?table=block&id=block-id`
+    )
+  )
+
+  assert.equal(response.status, 200)
+  const disposition = response.headers.get('content-disposition') || ''
+  assert.match(disposition, /^attachment;/)
+  assert.ok(
+    disposition.includes(`filename*=UTF-8''${encodeURIComponent(originalName)}`),
+    `expected RFC 5987 filename in ${disposition}`
+  )
+})
+
+

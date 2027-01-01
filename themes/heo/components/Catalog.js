@@ -237,17 +237,18 @@ const Catalog = ({
   return (
     <div
       data-heo-catalog
-      className='px-3 py-1 dark:text-white text-black flex flex-col h-full'>
-      <div className='w-full flex-shrink-0'>
-        <i className='mr-1 fas fa-stream' />
+      className='px-1 py-0.5 dark:text-zinc-100 text-zinc-900 flex flex-col h-full'>
+      <div className='w-full flex-shrink-0 pb-2.5 mb-2 border-b border-black/[0.06] dark:border-white/[0.08] text-sm font-semibold tracking-tight flex items-center'>
+        <i aria-hidden='true' className='mr-2 fas fa-stream text-xs text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)]' />
         {locale.COMMON.TABLE_OF_CONTENTS}
       </div>
       <div
         className={`${className || ''} overflow-y-auto max-h-36 lg:max-h-96 overscroll-none scroll-hidden flex-1`}
         ref={tRef}>
-        <nav className='h-full'>
+        <nav className='h-full border-l border-black/[0.07] dark:border-white/[0.08]'>
           {toc?.map(tocItem => {
             const id = uuidToId(tocItem.id || '')
+            const isActive = activeSection === id
             return (
               <a
                 key={id}
@@ -259,16 +260,20 @@ const Catalog = ({
                   setActiveSection(id)
                   updateCatalogHash(id)
                 }}
-                className={`notion-table-of-contents-item duration-300 transform dark:text-gray-200
+                className={`notion-table-of-contents-item duration-150 transition-[background-color,border-color,color] -ml-px rounded-r-lg
             notion-table-of-contents-item-indent-level-${tocItem.indentLevel} catalog-item
-            ${activeSection === id ? '!opacity-100 bg-indigo-50 dark:bg-yellow-900/40 text-indigo-700 dark:text-yellow-400 border-l-4 border-indigo-700 dark:border-yellow-400' : 'border-l-4 border-transparent'}
+            ${
+              isActive
+                ? '!opacity-100 bg-indigo-50/90 dark:bg-amber-400/15 text-indigo-700 dark:text-yellow-400 border-l-2 border-indigo-700 dark:border-yellow-400'
+                : 'border-l-2 border-transparent text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+            }
             `}>
                 <span
                   style={{
                     display: 'inline-block',
-                    marginLeft: tocItem.indentLevel * 16
+                    marginLeft: tocItem.indentLevel * 14
                   }}
-                  className={`truncate ${activeSection === id ? 'font-bold' : ''}`}>
+                  className={`truncate ${isActive ? 'font-semibold' : ''}`}>
                   {tocItem.text}
                 </span>
               </a>
@@ -286,8 +291,8 @@ const Catalog = ({
       {/* 统一的 Toast 提示框 */}
       {toastState.show &&
         createPortal(
-          <div className='fixed bottom-20 md:bottom-10 left-0 right-0 mx-auto w-fit max-w-md z-[99] animate-fade-in'>
-            <div className='bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 px-5 py-4 flex items-center justify-between gap-3 min-w-[300px]'>
+          <div className='fixed bottom-20 md:bottom-8 left-0 right-0 mx-auto w-fit max-w-md z-[99] animate-fade-in px-4'>
+            <div className='bg-white/95 dark:bg-[#1f1f26]/95 backdrop-blur-md rounded-2xl shadow-[var(--geist-shadow-float)] border border-black/[0.08] dark:border-white/[0.1] px-4 py-3 flex items-center justify-between gap-3 min-w-[280px]'>
               <div className='flex items-center gap-2 flex-1 min-w-0'>
                 <svg
                   className='w-5 h-5 text-blue-500 shrink-0 self-start mt-0.5'
@@ -361,7 +366,7 @@ const JumpToCommentButton = ({ onJump }) => {
       type='button'
       aria-label='跳转到评论区'
       onClick={handleJumpClick}
-      className='mt-4 w-full p-3 border border-gray-300 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-800 hover:bg-indigo-50 dark:hover:bg-gray-700 hover:text-indigo-600 dark:hover:text-yellow-300 transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 font-bold text-sm text-gray-700 dark:text-gray-100'>
+      className='mt-3.5 w-full py-2.5 px-3 border border-black/[0.08] dark:border-white/[0.1] rounded-xl bg-white dark:bg-gray-800 shadow-[var(--geist-shadow-sm)] hover:border-[var(--geist-border-hover)] hover:text-[var(--heo-color-primary)] dark:hover:text-[var(--heo-color-accent)] transition-colors duration-150 cursor-pointer flex items-center justify-center gap-2 font-semibold text-xs sm:text-sm text-zinc-700 dark:text-gray-100'>
       <i aria-hidden='true' className='fas fa-comments' />
       跳转到评论区
     </button>

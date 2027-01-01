@@ -7,13 +7,15 @@ const TagItemMini = ({ tag, selected = false }) => {
       key={tag}
       href={selected ? '/' : `/tag/${encodeURIComponent(tag.name)}`}
       passHref
-      className={
-        'cursor-pointer inline-block hover:text-[var(--heo-color-primary-text)] hover:bg-[var(--heo-color-primary)] dark:hover:bg-[var(--heo-color-accent)] px-2 py-1 rounded-2xl dark:text-white duration-200 text-sm whitespace-nowrap '
-      }>
-      <div className='font-light flex items-center'>
-        <HashTag className='stroke-2 mr-0.5 w-3 h-3' />{' '}
-        {tag.name + (tag.count ? `(${tag.count})` : '')}{' '}
-      </div>
+      className={`cursor-pointer inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap border transition-[background-color,border-color,color] duration-150 ${
+        selected
+          ? 'bg-[var(--heo-color-primary)] dark:bg-[var(--heo-color-accent)] text-white dark:text-zinc-950 border-transparent'
+          : 'bg-[var(--heo-color-card-muted)] dark:bg-white/[0.06] border-transparent text-zinc-600 dark:text-zinc-300 hover:bg-[var(--heo-color-primary)] dark:hover:bg-[var(--heo-color-accent)] hover:text-white dark:hover:text-zinc-950'
+      }`}>
+      <span className='flex items-center'>
+        <HashTag className='stroke-2 mr-0.5 w-3 h-3 opacity-70' />
+        {tag.name + (tag.count ? `(${tag.count})` : '')}
+      </span>
     </SmartLink>
   )
 }

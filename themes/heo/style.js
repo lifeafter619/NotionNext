@@ -1,7 +1,5 @@
-/* eslint-disable react/no-unknown-property */
 import { useEffect } from 'react'
 import { siteConfig } from '@/lib/config'
-import { themeConsoleStyle } from '@/lib/themeConsoleStyle'
 import CONFIG from './config'
 
 /**
@@ -20,7 +18,6 @@ const Style = () => {
       value: rootStyle.getPropertyValue(name),
       priority: rootStyle.getPropertyPriority(name)
     }))
-    // Keep previews after closing the palette, but reset them on theme changes.
     return () => {
       previous.forEach(({ name, value, priority }) => {
         if (value) rootStyle.setProperty(name, value, priority)
@@ -33,10 +30,19 @@ const Style = () => {
     <style jsx global>{`
       #theme-heo {
         --heo-post-cover-aspect-ratio: 505 / 220;
-        --heo-color-primary: #4f65f0;
+        --heo-color-primary: ${siteConfig(
+          'HEO_COLOR_PRIMARY',
+          '#4f65f0',
+          CONFIG
+        )};
+        --heo-color-primary-dark: ${siteConfig(
+          'HEO_COLOR_PRIMARY_DARK',
+          '#6378ff',
+          CONFIG
+        )};
         --heo-color-primary-hover: ${siteConfig(
           'HEO_COLOR_PRIMARY_HOVER',
-          '#4f46e5',
+          '#3f51e5',
           CONFIG
         )};
         --heo-color-primary-text: ${siteConfig(
@@ -52,28 +58,45 @@ const Style = () => {
         --heo-color-bg: ${bgColor};
         --heo-color-bg-dark: ${bgDarkColor};
         --heo-color-card: #ffffff;
-        --heo-color-card-dark: #1e1e1e;
+        --heo-color-card-dark: #1f1f26;
         --heo-color-card-muted: ${siteConfig(
           'HEO_COLOR_CARD_MUTED',
-          '#f1f3f8',
+          '#f2f4f8',
           CONFIG
         )};
-        --heo-color-border: #4f46e5;
+        --heo-color-card-muted-dark: #26262f;
+        --heo-color-border: #4f65f0;
         --heo-color-border-dark: #ca8a04;
         --heo-color-text-light: ${siteConfig(
           'HEO_COLOR_TEXT',
-          '#000000',
+          '#111827',
           CONFIG
         )};
         --heo-color-text-secondary-light: ${siteConfig(
           'HEO_COLOR_TEXT_SECONDARY',
-          '#4b5563',
+          '#52525b',
           CONFIG
         )};
-        --heo-color-text-dark: #f3f4f6;
-        --heo-color-text-secondary-dark: #d1d5db;
+        --heo-color-text-dark: #f4f4f5;
+        --heo-color-text-secondary-dark: #a1a1aa;
         --heo-color-text: var(--heo-color-text-light);
         --heo-color-text-secondary: var(--heo-color-text-secondary-light);
+
+        /* Vercel / Geist-inspired precision hairline & elevation tokens */
+        --geist-border: rgba(15, 23, 42, 0.09);
+        --geist-border-hover: rgba(79, 101, 240, 0.45);
+        --geist-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+        --geist-shadow-card:
+          0 1px 2px rgba(15, 23, 42, 0.04),
+          0 8px 20px -10px rgba(15, 23, 42, 0.08);
+        --geist-shadow-card-hover:
+          0 4px 12px -4px rgba(15, 23, 42, 0.08),
+          0 16px 32px -12px rgba(79, 101, 240, 0.16);
+        --geist-shadow-float:
+          0 10px 30px -6px rgba(15, 23, 42, 0.16),
+          0 4px 10px -3px rgba(15, 23, 42, 0.08);
+        --geist-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
         background-color: var(--heo-color-bg);
         color: var(--heo-color-text);
       }
@@ -82,68 +105,132 @@ const Style = () => {
         --heo-color-primary: var(--heo-color-primary-dark);
         --heo-color-text: var(--heo-color-text-dark);
         --heo-color-text-secondary: var(--heo-color-text-secondary-dark);
+        --geist-border: rgba(255, 255, 255, 0.1);
+        --geist-border-hover: rgba(234, 179, 8, 0.52);
+        --geist-shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        --geist-shadow-card:
+          inset 0 1px 0 rgba(255, 255, 255, 0.05),
+          0 8px 24px -10px rgba(0, 0, 0, 0.55);
+        --geist-shadow-card-hover:
+          inset 0 1px 0 rgba(255, 255, 255, 0.09),
+          0 14px 34px -10px rgba(0, 0, 0, 0.78);
+        --geist-shadow-float:
+          inset 0 1px 0 rgba(255, 255, 255, 0.08),
+          0 18px 44px -10px rgba(0, 0, 0, 0.85);
         background-color: var(--heo-color-bg-dark);
       }
 
-      html:not(.dark) #theme-heo .bg-white {
+      /* Geist surface primitives: real 1px border inside box so all 4 edges stay intact on hover */
+      #theme-heo .heo-surface {
         background-color: var(--heo-color-card);
+        border: 1px solid var(--geist-border);
+        box-shadow: var(--geist-shadow-card);
+        transition:
+          border-color 180ms var(--geist-ease-out),
+          box-shadow 200ms var(--geist-ease-out),
+          transform 200ms var(--geist-ease-out);
       }
 
-      .dark #theme-heo .dark\:bg-\[\#18171d\] {
-        background-color: var(--heo-color-bg-dark);
-      }
-
-      .dark #theme-heo .dark\:bg-\[\#1e1e1e\] {
+      .dark #theme-heo .heo-surface {
         background-color: var(--heo-color-card-dark);
       }
 
-      #theme-heo .bg-\[\#4f65f0\] {
+      @media (hover: hover) {
+        #theme-heo .heo-surface-interactive:hover {
+          border-color: var(--geist-border-hover);
+          box-shadow: var(--geist-shadow-card-hover);
+        }
+      }
+
+      /* Architectural subtle dot-grid backdrop */
+      #theme-heo .heo-grid-backdrop {
+        background-image: radial-gradient(
+          rgba(15, 23, 42, 0.09) 1px,
+          transparent 1px
+        );
+        background-size: 20px 20px;
+      }
+
+      .dark #theme-heo .heo-grid-backdrop {
+        background-image: radial-gradient(
+          rgba(255, 255, 255, 0.09) 1px,
+          transparent 1px
+        );
+      }
+
+      #theme-heo .heo-hero-grid {
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.055) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.055) 1px, transparent 1px);
+        background-size: 32px 32px;
+        -webkit-mask-image: radial-gradient(
+          ellipse 80% 70% at 50% 40%,
+          #000 35%,
+          transparent 100%
+        );
+        mask-image: radial-gradient(
+          ellipse 80% 70% at 50% 40%,
+          #000 35%,
+          transparent 100%
+        );
+      }
+
+      /* Use :where(#theme-heo) so dark:* Tailwind utilities always win specificity */
+      html:not(.dark) :where(#theme-heo) .bg-white {
+        background-color: var(--heo-color-card);
+      }
+
+      .dark :where(#theme-heo) .dark\:bg-\[\#18171d\] {
+        background-color: var(--heo-color-bg-dark);
+      }
+
+      .dark :where(#theme-heo) .dark\:bg-\[\#1e1e1e\] {
+        background-color: var(--heo-color-card-dark);
+      }
+
+      :where(#theme-heo) .bg-\[\#4f65f0\] {
         background-color: var(--heo-color-primary);
       }
 
-      #theme-heo .bg-\[\#f1f3f8\] {
+      :where(#theme-heo) .bg-\[\#f1f3f8\] {
         background-color: var(--heo-color-card-muted);
       }
 
-      #theme-heo .bg-indigo-600,
-      #theme-heo .hover\:bg-indigo-600:hover {
+      :where(#theme-heo) .bg-indigo-600,
+      :where(#theme-heo) .hover\:bg-indigo-600:hover {
         background-color: var(--heo-color-primary-hover);
       }
 
-      .dark #theme-heo .dark\:bg-yellow-600,
-      .dark #theme-heo .dark\:hover\:bg-yellow-600:hover {
+      .dark :where(#theme-heo) .dark\:bg-yellow-600,
+      .dark :where(#theme-heo) .dark\:hover\:bg-yellow-600:hover {
         background-color: var(--heo-color-accent);
       }
 
-      #theme-heo .text-white {
-        color: var(--heo-color-primary-text);
-      }
-
-      html:not(.dark) #theme-heo .text-black {
+      html:not(.dark) :where(#theme-heo) .text-black {
         color: var(--heo-color-text);
       }
 
-      html:not(.dark) #theme-heo .text-gray-600 {
+      html:not(.dark) :where(#theme-heo) .text-gray-600 {
         color: var(--heo-color-text-secondary);
       }
 
-      #theme-heo .hover\:text-indigo-600:hover,
-      #theme-heo .group:hover .group-hover\:text-indigo-600 {
+      :where(#theme-heo) .hover\:text-indigo-600:hover,
+      :where(#theme-heo) .group:hover .group-hover\:text-indigo-600 {
         color: var(--heo-color-primary-hover);
       }
 
-      #theme-heo .hover\:border-indigo-600:hover {
+      :where(#theme-heo) .hover\:border-indigo-600:hover {
         border-color: var(--heo-color-border);
       }
 
-      .dark #theme-heo .dark\:hover\:border-yellow-600:hover {
+      .dark :where(#theme-heo) .dark\:hover\:border-yellow-600:hover {
         border-color: var(--heo-color-border-dark);
       }
 
       .dark #theme-heo #notion-article .notion-external-block,
       #theme-heo.dark #notion-article .notion-external-block {
         background: var(--heo-color-card-dark) !important;
-        border-color: var(--heo-color-border-dark) !important;
+        border-color: var(--geist-border) !important;
       }
 
       .dark #theme-heo #notion-article .notion-external-title,
@@ -158,6 +245,27 @@ const Style = () => {
         color: var(--heo-color-text-secondary-dark) !important;
       }
 
+      /* Notion article Geist refinements */
+      #theme-heo #notion-article .notion-code {
+        border: 1px solid var(--geist-border);
+        border-radius: 0.75rem;
+        box-shadow: var(--geist-shadow-sm);
+      }
+
+      #theme-heo #notion-article .notion-callout {
+        border: 1px solid var(--geist-border);
+        border-radius: 0.75rem;
+      }
+
+      #theme-heo #notion-article .notion-quote {
+        border-left-width: 3px;
+        border-left-color: var(--heo-color-primary);
+      }
+
+      .dark #theme-heo #notion-article .notion-quote {
+        border-left-color: var(--heo-color-accent);
+      }
+
       body {
         background-color: var(--heo-color-bg, ${bgColor});
       }
@@ -166,20 +274,23 @@ const Style = () => {
         background-color: var(--heo-color-bg-dark, ${bgDarkColor});
       }
 
-      /* 公告栏中的字体固定白色 */
       #theme-heo #announcement-content .notion {
         color: white;
       }
 
       ::-webkit-scrollbar-thumb {
-        background: rgba(60, 60, 67, 0.4);
-        border-radius: 8px;
+        background: rgba(100, 116, 139, 0.35);
+        border-radius: 9999px;
         cursor: pointer;
       }
 
+      ::-webkit-scrollbar-thumb:hover {
+        background: rgba(100, 116, 139, 0.55);
+      }
+
       ::-webkit-scrollbar {
-        width: 8px;
-        height: 8px;
+        width: 7px;
+        height: 7px;
       }
 
       #more {
@@ -193,7 +304,6 @@ const Style = () => {
       #theme-heo .heo-post-cover {
         aspect-ratio: var(--heo-post-cover-aspect-ratio);
       }
-      /* .heo-post-cover-card 不再强制固定比例，封面按原图完整显示、卡片高度自适应 */
 
       #theme-heo #notion-article .notion-text,
       #theme-heo #notion-article .notion-h,
@@ -219,9 +329,6 @@ const Style = () => {
         max-width: 100%;
       }
 
-      .today-card-cover {
-      }
-
       .recent-top-post-group::-webkit-scrollbar {
         display: none;
       }
@@ -234,18 +341,20 @@ const Style = () => {
         box-sizing: border-box;
       }
 
-      /* 标签滚动动画 */
       .tags-group-wrapper {
         animation: rowup 60s linear infinite;
-        will-change: transform;
+      }
+
+      #banners:hover .tags-group-wrapper {
+        animation-play-state: paused;
       }
 
       @keyframes rowup {
         0% {
-          transform: translateX(0%);
+          transform: translate3d(0%, 0, 0);
         }
         100% {
-          transform: translateX(-50%);
+          transform: translate3d(-50%, 0, 0);
         }
       }
 
@@ -254,18 +363,6 @@ const Style = () => {
           animation: none;
           transform: none;
         }
-      }
-
-      ${themeConsoleStyle('heo', CONFIG)}
-
-      #theme-heo {
-        --heo-color-text: var(--heo-color-text-light);
-        --heo-color-text-secondary: var(--heo-color-text-secondary-light);
-      }
-
-      .dark #theme-heo {
-        --heo-color-text: var(--heo-color-text-dark);
-        --heo-color-text-secondary: var(--heo-color-text-secondary-dark);
       }
     `}</style>
   )

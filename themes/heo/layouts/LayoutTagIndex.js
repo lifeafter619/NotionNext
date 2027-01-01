@@ -49,7 +49,7 @@ const LayoutTagIndex = props => {
         subtitle={`共 ${safeTagOptions.length} 个标签`}
       />
 
-      <div className='wow fadeInUp bg-white dark:bg-[#1e1e1e] rounded-2xl p-6 border dark:border-gray-600 hover:border-[var(--heo-color-border)] dark:hover:border-[var(--heo-color-border-dark)] transition-colors duration-300 mb-8'>
+      <div className='heo-surface rounded-2xl p-5 sm:p-6 mb-6'>
         <div className='flex flex-wrap gap-2'>
           {sortedTagOptions.map(tag => {
             const count = getFiniteNumber(tag?.count, 0)
@@ -109,7 +109,7 @@ const LayoutTagIndex = props => {
           return (
             <div
               key={tag.name}
-              className='wow fadeInUp bg-white dark:bg-[#1e1e1e] rounded-2xl p-6 border dark:border-gray-600 hover:border-[var(--heo-color-border)] dark:hover:border-[var(--heo-color-border-dark)] transition-colors duration-300'>
+              className='heo-surface rounded-2xl p-5 sm:p-6'>
               <div className='flex items-center justify-between mb-5 gap-3'>
                 <div className='flex items-center gap-3 min-w-0'>
                   <h2 className='text-xl font-extrabold dark:text-white truncate'>

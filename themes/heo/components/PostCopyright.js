@@ -37,35 +37,43 @@ export default function PostCopyright({ post }) {
   }
 
   return (
-    <section className='dark:text-gray-300 mt-6 mx-1 '>
-      <div className='flex justify-between items-center overflow-x-auto whitespace-nowrap text-sm dark:bg-gray-900 bg-gray-100 p-5 leading-8 border-l-2 border-indigo-500 relative'>
-        <ul className='flex-1'>
+    <section className='dark:text-zinc-300 mt-6 mx-1'>
+      <div className='flex justify-between items-center overflow-x-auto whitespace-nowrap text-sm rounded-xl border border-black/[0.07] dark:border-white/[0.09] bg-[var(--heo-color-card-muted)]/75 dark:bg-white/[0.03] p-5 leading-7 border-l-[3px] border-l-[var(--heo-color-primary)] dark:border-l-[var(--heo-color-accent)] relative'>
+        <ul className='flex-1 space-y-0.5'>
           <li>
-            <strong className='mr-2'>{locale.COMMON.AUTHOR}:</strong>
+            <strong className='mr-2 font-semibold text-zinc-900 dark:text-zinc-100'>
+              {locale.COMMON.AUTHOR}:
+            </strong>
             <SmartLink href={'/about'} className='hover:underline'>
               {siteConfig('AUTHOR')}
             </SmartLink>
           </li>
           <li>
-            <strong className='mr-2'>{locale.COMMON.URL}:</strong>
+            <strong className='mr-2 font-semibold text-zinc-900 dark:text-zinc-100'>
+              {locale.COMMON.URL}:
+            </strong>
             <a
-              className='whitespace-normal break-words hover:underline'
+              className='whitespace-normal break-words hover:underline text-zinc-600 dark:text-zinc-400'
               href={path}>
               {path}
             </a>
           </li>
           <li>
-            <strong className='mr-2'>{locale.COMMON.COPYRIGHT}:</strong>
-            {copyrightText}
+            <strong className='mr-2 font-semibold text-zinc-900 dark:text-zinc-100'>
+              {locale.COMMON.COPYRIGHT}:
+            </strong>
+            <span className='text-zinc-600 dark:text-zinc-400'>
+              {copyrightText}
+            </span>
           </li>
           {siteConfig('HEO_ARTICLE_NOT_BY_AI', false, CONFIG) && (
-            <li>
+            <li className='pt-1'>
               <NotByAI />
             </li>
           )}
         </ul>
         <div className='ml-4 hidden md:block'>
-          <div className='w-24 h-24 bg-white p-1 rounded-md shadow-sm overflow-hidden'>
+          <div className='w-24 h-24 bg-white p-1.5 rounded-xl border border-black/[0.06] shadow-[var(--geist-shadow-sm)] overflow-hidden'>
             <QrCode value={path} />
           </div>
         </div>

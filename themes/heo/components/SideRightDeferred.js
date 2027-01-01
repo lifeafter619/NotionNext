@@ -8,6 +8,9 @@ import TagGroups from './TagGroups'
 import TouchMeCard from './TouchMeCard'
 import VisitorInfoCard from './VisitorInfoCard'
 
+const HexoRecentComments = dynamic(() => import('./HexoRecentComments'), {
+  ssr: false
+})
 const FaceBookPage = dynamic(
   () =>
     import('@/components/FacebookPage').catch(() => ({
@@ -25,15 +28,17 @@ export default function SideRightDeferred(props) {
     CONFIG
   )
   const showAnalytics = siteConfig('HEO_WIDGET_ANALYTICS', true, CONFIG)
+  const showRecentComments = Boolean(siteConfig('COMMENT_WALINE_SERVER_URL'))
   const sortedTags = tagOptions?.slice(0, 60) || []
 
   return (
     <>
       <VisitorInfoCard />
-      <TouchMeCard />
+
+      {showRecentComments && <HexoRecentComments />}
 
       {showLatestPosts && (
-        <div className='border hover:border-indigo-600 dark:hover:border-yellow-600 duration-200 dark:border-gray-700 dark:bg-[#1e1e1e] dark:text-white rounded-xl lg:p-6 p-4 hidden lg:block bg-white'>
+        <div className='heo-surface rounded-2xl lg:p-5 p-4 hidden lg:block dark:text-zinc-100'>
           <LatestPostsGroupMini {...props} />
         </div>
       )}
@@ -42,15 +47,31 @@ export default function SideRightDeferred(props) {
       <FaceBookPage />
       <Live2D />
 
-      <Card className='bg-[var(--heo-color-card)] dark:bg-[var(--heo-color-card-dark)] dark:text-white hover:border-[var(--heo-color-border)] dark:hover:border-[var(--heo-color-border-dark)] duration-200'>
-        <TagGroups tags={sortedTags} currentTag={currentTag} />
+      <Card className='dark:text-zinc-100'>
+        <div className='mb-3 pb-2 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between'>
+          <div className='text-sm font-medium tracking-tight text-zinc-900 dark:text-zinc-100 flex items-center gap-2'>
+            <i
+              aria-hidden='true'
+              className='fas fa-tags text-xs text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)]'
+            />
+            <span>标签词云</span>
+          </div>
+          {sortedTags.length > 0 && (
+            <span className='text-[11px] text-zinc-400 tabular-nums'>
+              {sortedTags.length}
+            </span>
+          )}
+        </div>
+        <TagGroups tags={sortedTags} currentTag={currentTag} cloud />
         {showAnalytics && (
           <>
-            <hr className='mx-1 flex border-dashed relative my-4' />
+            <hr className='my-4 border-black/[0.06] dark:border-white/[0.08]' />
             <AnalyticsCard {...props} />
           </>
         )}
       </Card>
+
+      <TouchMeCard />
     </>
   )
 }

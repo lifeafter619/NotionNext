@@ -70,20 +70,34 @@ describe('heo BlogPostListScroll', () => {
     expect(screen.getByRole('button', { name: 'No more' })).toBeDisabled()
   })
 
-  it('attaches a scroll listener when more posts are available', () => {
-    const addEventListenerSpy = jest.spyOn(window, 'addEventListener')
+  it('uses IntersectionObserver when available and falls back to passive scroll otherwise', () => {
+    const observe = jest.fn()
+    const disconnect = jest.fn()
+    const OriginalIntersectionObserver = global.IntersectionObserver
+    global.IntersectionObserver = jest.fn(() => ({ observe, disconnect }))
     const posts = Array.from({ length: 11 }, (_, index) => ({
       id: `post-${index}`,
       title: `Post ${index}`
     }))
 
-    render(<BlogPostListScroll posts={posts} />)
+    try {
+      const { unmount } = render(<BlogPostListScroll posts={posts} />)
+      expect(observe).toHaveBeenCalledTimes(1)
+      unmount()
+      expect(disconnect).toHaveBeenCalledTimes(1)
 
-    expect(addEventListenerSpy).toHaveBeenCalledWith(
-      'scroll',
-      expect.any(Function),
-      { passive: true }
-    )
+      global.IntersectionObserver = undefined
+      const addEventListenerSpy = jest.spyOn(window, 'addEventListener')
+      render(<BlogPostListScroll posts={posts} />)
+      expect(addEventListenerSpy).toHaveBeenCalledWith(
+        'scroll',
+        expect.any(Function),
+        { passive: true }
+      )
+      addEventListenerSpy.mockRestore()
+    } finally {
+      global.IntersectionObserver = OriginalIntersectionObserver
+    }
   })
 
   it('does not prefetch covers from not-yet-rendered pages', () => {

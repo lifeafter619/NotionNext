@@ -1,13 +1,7 @@
 import { useGlobal } from '@/lib/global'
-import { Dialog, Transition } from '@headlessui/react'
 import SmartLink from './HeoLink'
 import { useRouter } from 'next/router'
-import {
-  Fragment,
-  useEffect,
-  useImperativeHandle,
-  useState
-} from 'react'
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { MenuListSide } from './MenuListSide'
 import TagGroups from './TagGroups'
 import { siteConfig } from '@/lib/config'
@@ -15,7 +9,7 @@ import CONFIG from '../config'
 import DarkModeButton from './DarkModeButton'
 
 /**
- * 侧边抽屉
+ * 侧边抽屉（零外部 UI 库依赖，替代 @headlessui/react 减少移动端抽屉 JS 体积）
  * 移动端的菜单在这里
  */
 export default function SlideOver(props) {
@@ -23,24 +17,21 @@ export default function SlideOver(props) {
   const [open, setOpen] = useState(false)
   const { locale } = useGlobal()
   const router = useRouter()
+  const closeBtnRef = useRef(null)
   const showDarkMode = siteConfig('HEO_WIDGET_DARK_MODE', true, CONFIG)
-  /**
-   * 函数组件暴露方法useImperativeHandle
-   **/
-  useImperativeHandle(cRef, () => ({
-    toggleSlideOvers: toggleSlideOvers
-  }))
 
-  /**
-   * 开关侧拉抽屉
-   */
-  const toggleSlideOvers = () => {
+  const toggleSlideOvers = useCallback(() => {
     setOpen(currentOpen => !currentOpen)
-  }
+  }, [])
 
-  /**
-   * 自动关闭抽屉
-   */
+  useImperativeHandle(
+    cRef,
+    () => ({
+      toggleSlideOvers
+    }),
+    [toggleSlideOvers]
+  )
+
   useEffect(() => {
     setOpen(false)
   }, [router.asPath])
@@ -51,100 +42,100 @@ export default function SlideOver(props) {
     }
   }, [openSignal])
 
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return undefined
+
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeBtnRef.current?.focus?.()
+
+    const handleKeyDown = event => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setOpen(false)
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [open])
+
+  if (!open) return null
+
   return (
-    <Transition.Root show={open} as={Fragment}>
-      <Dialog as='div' className='relative z-20' onClose={setOpen}>
-        <Transition.Child
-          as='div'
-          enter='ease-in-out duration-500'
-          enterFrom='opacity-0'
-          enterTo='opacity-100'
-          leave='ease-in-out duration-500'
-          leaveFrom='opacity-100'
-          leaveTo='opacity-0'>
-          <div className='fixed inset-0 glassmorphism bg-black bg-opacity-30 transition-opacity' />
-        </Transition.Child>
+    <div
+      role='dialog'
+      aria-modal='true'
+      aria-label='移动端导航菜单'
+      className='fixed inset-0 z-50 flex justify-end'>
+      {/* 背景遮罩 */}
+      <div
+        aria-hidden='true'
+        onClick={() => setOpen(false)}
+        className='fixed inset-0 bg-black/45 backdrop-blur-sm transition-opacity duration-200'
+      />
 
-        <div className='fixed inset-0 overflow-hidden'>
-          <div className='absolute inset-0 overflow-hidden'>
-            <div className='pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-6 sm:pl-10'>
-              <Transition.Child
-                as='div'
-                enter='transform transition ease-in-out duration-500 sm:duration-700'
-                enterFrom='translate-x-full'
-                enterTo='translate-x-0'
-                leave='transform transition ease-in-out duration-500 sm:duration-700'
-                leaveFrom='translate-x-0'
-                leaveTo='translate-x-full'>
-                <Dialog.Panel
-                  as='div'
-                  className='pointer-events-auto relative w-[min(24rem,calc(100vw-1.5rem))] max-w-md'>
-                  <Transition.Child
-                    as='div'
-                    enter='ease-in-out duration-500'
-                    enterFrom='opacity-0'
-                    enterTo='opacity-100'
-                    leave='ease-in-out duration-500'
-                    leaveFrom='opacity-100'
-                    leaveTo='opacity-0'>
-                    <div className='absolute left-0 top-0 -ml-6 flex pr-2 pt-4 sm:-ml-10 sm:pr-4'>
-                      <button
-                        type='button'
-                        className='w-11 h-11 rounded-full text-gray-500 hover:text-white focus:outline-none focus:ring-2 focus:ring-white flex items-center justify-center'
-                        onClick={() => setOpen(false)}>
-                        <span className='sr-only'>Close panel</span>
-                        <i className='fa-solid fa-xmark px-2'></i>
-                      </button>
-                    </div>
-                  </Transition.Child>
-                  {/* 内容 */}
-                  <div className='flex h-full flex-col overflow-y-scroll bg-[var(--heo-color-card)] dark:bg-[var(--heo-color-bg-dark)] py-6 shadow-xl'>
-                    <div className='relative mt-6 flex-1 flex-col space-y-3 px-4 sm:px-6 dark:text-white '>
-                      {showDarkMode && (
-                        <section className='space-y-2 flex flex-col'>
-                          <div>{locale?.MENU?.APPEARANCE || '外观模式'}</div>
-                          <DarkModeButton fullWidth />
-                        </section>
-                      )}
-
-                      <section className='space-y-2 flex flex-col'>
-                        <div>{locale.COMMON.BLOG}</div>
-                        {/* 导航按钮 */}
-                        <div className='gap-2 grid grid-cols-2'>
-                          <Button title={'主页'} url={'/'} />
-                          <Button title={'关于'} url={'/about'} />
-                        </div>
-                        {/* 用户自定义菜单 */}
-                        <MenuListSide {...props} />
-                      </section>
-
-                      <section className='space-y-2 flex flex-col'>
-                        <div>{locale.COMMON.TAGS}</div>
-                        <TagGroups tags={tagOptions} />
-                      </section>
-                    </div>
-                  </div>
-                </Dialog.Panel>
-              </Transition.Child>
-            </div>
-          </div>
+      {/* 抽屉面板 */}
+      <div className='relative z-10 flex h-full w-[min(22rem,calc(100vw-2rem))] max-w-md flex-col border-l border-black/10 bg-[var(--heo-color-card)] shadow-[var(--geist-shadow-float)] dark:border-white/10 dark:bg-[var(--heo-color-bg-dark)] pb-[env(safe-area-inset-bottom)]'>
+        {/* 抽屉顶栏 */}
+        <div className='flex items-center justify-between border-b border-black/[0.06] px-5 py-4 dark:border-white/[0.08]'>
+          <span className='text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100'>
+            {siteConfig('TITLE')}
+          </span>
+          <button
+            ref={closeBtnRef}
+            type='button'
+            onClick={() => setOpen(false)}
+            className='flex h-9 w-9 items-center justify-center rounded-full border border-black/10 text-zinc-600 transition-colors hover:bg-black/[0.05] hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070f3] dark:border-white/15 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-white'
+            aria-label='关闭导航菜单'>
+            <i aria-hidden='true' className='fa-solid fa-xmark text-sm' />
+          </button>
         </div>
-      </Dialog>
-    </Transition.Root>
+
+        {/* 抽屉内容 */}
+        <div className='flex-1 overflow-y-auto px-5 py-5 space-y-6 text-zinc-900 dark:text-zinc-100'>
+          {showDarkMode && (
+            <section className='space-y-2.5'>
+              <div className='text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400'>
+                {locale?.MENU?.APPEARANCE || '外观模式'}
+              </div>
+              <DarkModeButton fullWidth />
+            </section>
+          )}
+
+          <section className='space-y-2.5'>
+            <div className='text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400'>
+              {locale.COMMON.BLOG}
+            </div>
+            <div className='grid grid-cols-2 gap-2'>
+              <DrawerQuickLink title='主页' url='/' />
+              <DrawerQuickLink title='关于' url='/about' />
+            </div>
+            <MenuListSide {...props} />
+          </section>
+
+          <section className='space-y-2.5'>
+            <div className='text-xs font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400'>
+              {locale.COMMON.TAGS}
+            </div>
+            <TagGroups tags={tagOptions} />
+          </section>
+        </div>
+      </div>
+    </div>
   )
 }
 
-/**
- * 一个简单的按钮
- */
-function Button({ title, url }) {
+function DrawerQuickLink({ title, url }) {
   return (
     <SmartLink
       href={url}
-      className={
-        'min-h-11 duration-200 hover:text-white hover:shadow-md flex cursor-pointer justify-between items-center px-3 py-2 border dark:border-gray-600 bg-white hover:bg-blue-600 dark:bg-[#1e1e1e] rounded-lg'
-      }>
-      {title}
+      className='flex min-h-11 items-center justify-between rounded-lg border border-black/[0.08] bg-[var(--heo-color-card-muted)] px-3.5 py-2 text-sm font-medium text-zinc-800 transition-[background-color,border-color,color] duration-150 hover:border-black/20 hover:bg-zinc-950 hover:text-white dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-white/25 dark:hover:bg-zinc-100 dark:hover:text-zinc-950'>
+      <span>{title}</span>
+      <i aria-hidden='true' className='fas fa-arrow-right text-[11px] opacity-60' />
     </SmartLink>
   )
 }

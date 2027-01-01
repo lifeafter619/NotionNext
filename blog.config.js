@@ -73,7 +73,7 @@ const BLOG = {
   BEI_AN: process.env.NEXT_PUBLIC_BEI_AN || '萌ICP备20225199号', // 备案号 闽ICP备XXXXXX
   BEI_AN_LINK:
     process.env.NEXT_PUBLIC_BEI_AN_LINK ||
-    'https://icp.gov.moe/?keyword=66619.eu.org', // 备案查询链接，如果用了萌备等备案请在这里填写
+    'https://icp.gov.moe/20225199.html', // 备案查询链接，如果用了萌备等备案请在这里填写
   BEI_AN_GONGAN: process.env.NEXT_PUBLIC_BEI_AN_GONGAN || '', // 公安备案号，例如 '浙公网安备3xxxxxxxx8号'
 
   // RSS订阅

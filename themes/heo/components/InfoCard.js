@@ -6,7 +6,6 @@ import { useRouter } from 'next/router'
 import { useState } from 'react'
 import CONFIG from '../config'
 import Announcement from './Announcement'
-import Card from './Card'
 
 export function normalizeInfoCardGreetings(value) {
   if (Array.isArray(value)) {
@@ -56,14 +55,11 @@ function resolveInfoCardLinkLabel(url, icon, fallback) {
 }
 
 /**
- * 社交信息卡
- * @param {*} props
- * @returns
+ * 社交信息卡（保留 Heo 活力主色，升级 Vercel 细腻高光描边与层次阴影）
  */
 export function InfoCard(props) {
   const { siteInfo, notice } = props
   const router = useRouter()
-  // 在文章详情页特殊处理
   const isSlugPage = router.pathname.indexOf('/[prefix]') === 0
   const url1 = siteConfig('HEO_INFO_CARD_URL1', null, CONFIG)
   const icon1 = siteConfig('HEO_INFO_CARD_ICON1', null, CONFIG)
@@ -98,85 +94,101 @@ export function InfoCard(props) {
     isSlugPage,
     avatarBlurEnabled
   )
+
+  const iconBtnClass =
+    'w-9 h-9 rounded-full flex items-center justify-center bg-white/15 hover:bg-white hover:text-zinc-950 dark:bg-black/20 dark:hover:bg-zinc-950 dark:hover:text-white border border-white/15 transition-colors duration-150'
+
   return (
-    <Card className='bg-[var(--heo-color-primary)] dark:bg-[var(--heo-color-accent)] text-white flex flex-col w-72 overflow-hidden relative'>
-      {/* 信息卡牌第一行 */}
-      <div className='flex justify-between'>
-        {/* 问候语 */}
+    <div className='rounded-2xl p-5 bg-gradient-to-br from-[#4f65f0] via-[#485ce8] to-[#3a4bd8] dark:from-[#b47b04] dark:via-[#a16c04] dark:to-[#855804] text-white flex flex-col w-72 overflow-hidden relative border border-white/15 shadow-[0_12px_30px_-10px_rgba(79,101,240,0.45)] dark:shadow-[0_12px_32px_-10px_rgba(0,0,0,0.75)]'>
+      {/* 极细顶部高光氛围 */}
+      <div
+        aria-hidden='true'
+        className='pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent'
+      />
+
+      {/* 第一行：问候语 + 头像 */}
+      <div className='flex justify-between items-start relative z-10'>
         <GreetingsWords />
-        {/* 头像 - 禁止点击；模糊模式下需要接收 hover 才能触发淡出效果 */}
         <div
           className={`${
             useBlurAvatar
-              ? 'absolute right-0 -mt-8 -mr-6 hover:opacity-0 hover:scale-150 blur'
+              ? 'absolute right-0 -mt-6 -mr-4 hover:opacity-0 hover:scale-125 blur'
               : 'cursor-default pointer-events-none'
           } justify-center items-center flex dark:text-gray-100 transform transition-all duration-200`}>
           <LazyImage
             src={siteConfig('BLOG_FAVICON') || siteInfo?.icon}
-            className='rounded-full'
-            width={useBlurAvatar ? 100 : 28}
-            height={useBlurAvatar ? 100 : 28}
-            sizes={useBlurAvatar ? '100px' : '28px'}
+            className='rounded-full ring-2 ring-white/25 shadow-sm'
+            width={useBlurAvatar ? 100 : 32}
+            height={useBlurAvatar ? 100 : 32}
+            sizes={useBlurAvatar ? '100px' : '32px'}
             alt={siteConfig('AUTHOR')}
           />
         </div>
       </div>
 
-      <h2 className='text-3xl font-extrabold mt-3'>{siteConfig('AUTHOR')}</h2>
+      <h2 className='text-2xl font-medium tracking-tight mt-3.5 relative z-10'>
+        {siteConfig('AUTHOR')}
+      </h2>
 
       {/* 公告栏 */}
-      <Announcement post={notice} style={{ color: 'white !important' }} />
+      <div className='relative z-10 my-2 text-sm text-white/90'>
+        <Announcement post={notice} style={{ color: 'white !important' }} />
+      </div>
 
-      <div className='flex flex-wrap gap-3 justify-between'>
-        <div className='flex flex-wrap gap-3 hover:text-black dark:hover:text-white'>
-          {/* 社交按钮 */}
+      <div className='flex flex-wrap gap-2.5 justify-between items-center mt-2 relative z-10'>
+        <div className='flex flex-wrap gap-2'>
           {url1 && (
-            <div className='w-10 text-center bg-[var(--heo-color-primary-hover)] p-2 rounded-full  transition-colors duration-200 dark:bg-[var(--heo-color-accent)] dark:hover:bg-black hover:bg-white'>
-              <SmartLink href={url1} title={label1} aria-label={label1}>
-                <i aria-hidden='true' className={icon1} />
-              </SmartLink>
-            </div>
+            <SmartLink
+              href={url1}
+              title={label1}
+              aria-label={label1}
+              className={iconBtnClass}>
+              <i aria-hidden='true' className={icon1} />
+            </SmartLink>
           )}
           {url2 && (
-            <div className='bg-[var(--heo-color-primary-hover)] p-2 rounded-full w-10 items-center flex justify-center transition-colors duration-200 dark:bg-[var(--heo-color-accent)] dark:hover:bg-black hover:bg-white'>
-              <SmartLink href={url2} title={label2} aria-label={label2}>
-                <i aria-hidden='true' className={icon2} />
-              </SmartLink>
-            </div>
+            <SmartLink
+              href={url2}
+              title={label2}
+              aria-label={label2}
+              className={iconBtnClass}>
+              <i aria-hidden='true' className={icon2} />
+            </SmartLink>
           )}
           {orcidUrl && (
-            <div className='bg-[var(--heo-color-primary-hover)] p-2 rounded-full w-10 items-center flex justify-center transition-colors duration-200 dark:bg-[var(--heo-color-accent)] dark:hover:bg-black hover:bg-white'>
-              <SmartLink href={orcidUrl} title='ORCID' aria-label='ORCID'>
-                <i className={orcidIcon} />
-              </SmartLink>
-            </div>
+            <SmartLink
+              href={orcidUrl}
+              title='ORCID'
+              aria-label='ORCID'
+              className={iconBtnClass}>
+              <i aria-hidden='true' className={orcidIcon} />
+            </SmartLink>
           )}
           {csdnUrl && (
-            <div className='bg-[var(--heo-color-primary-hover)] p-2 rounded-full w-10 items-center flex justify-center transition-colors duration-200 dark:bg-[var(--heo-color-accent)] dark:hover:bg-black hover:bg-white'>
-              <SmartLink href={csdnUrl} title='CSDN' aria-label='CSDN'>
-                <i className={csdnIcon} />
-              </SmartLink>
-            </div>
+            <SmartLink
+              href={csdnUrl}
+              title='CSDN'
+              aria-label='CSDN'
+              className={iconBtnClass}>
+              <i aria-hidden='true' className={csdnIcon} />
+            </SmartLink>
           )}
           {juejinUrl && (
-            <div className='bg-[var(--heo-color-primary-hover)] p-2 rounded-full w-10 items-center flex justify-center transition-colors duration-200 dark:bg-[var(--heo-color-accent)] dark:hover:bg-black hover:bg-white'>
-              <SmartLink href={juejinUrl} title='稀土掘金' aria-label='稀土掘金'>
-                <i className={juejinIcon} />
-              </SmartLink>
-            </div>
+            <SmartLink
+              href={juejinUrl}
+              title='稀土掘金'
+              aria-label='稀土掘金'
+              className={iconBtnClass}>
+              <i aria-hidden='true' className={juejinIcon} />
+            </SmartLink>
           )}
         </div>
-        {/* 第三个按钮 */}
         <MoreButton />
       </div>
-    </Card>
+    </div>
   )
 }
 
-/**
- * 了解更多按鈕
- * @returns
- */
 function MoreButton() {
   const url3 = siteConfig('HEO_INFO_CARD_URL3', null, CONFIG)
   const text3 = siteConfig('HEO_INFO_CARD_TEXT3', null, CONFIG)
@@ -185,24 +197,14 @@ function MoreButton() {
   }
   return (
     <SmartLink href={url3}>
-      <div
-        className={
-          'group bg-[var(--heo-color-primary-hover)] dark:bg-[var(--heo-color-accent)] hover:bg-white dark:hover:bg-black hover:text-black dark:hover:text-white flex items-center transition-colors duration-200 py-2 px-3 rounded-full space-x-1'
-        }>
-        <ArrowRightCircle
-          className={
-            'group-hover:stroke-black dark:group-hover:stroke-white w-6 h-6 transition-all duration-100'
-          }
-        />
-        <div className='font-bold'>{text3}</div>
+      <div className='group bg-white/15 border border-white/15 hover:bg-white hover:text-zinc-950 dark:bg-black/20 dark:hover:bg-zinc-950 dark:hover:text-white flex items-center transition-colors duration-150 py-1.5 px-3 rounded-full space-x-1 text-sm'>
+        <ArrowRightCircle className='w-5 h-5 transition-transform duration-150 group-hover:translate-x-0.5' />
+        <div className='font-semibold'>{text3}</div>
       </div>
     </SmartLink>
   )
 }
 
-/**
- * 欢迎语
- */
 function GreetingsWords() {
   const greetings = normalizeInfoCardGreetings(
     siteConfig('HEO_INFOCARD_GREETINGS', null, CONFIG)
@@ -211,7 +213,6 @@ function GreetingsWords() {
   if (greetings.length === 0) {
     return null
   }
-  // 每次点击，随机获取greetings中的一个
   const handleChangeGreeting = () => {
     const randomIndex = Math.floor(Math.random() * greetings.length)
     setGreeting(greetings[randomIndex])
@@ -222,7 +223,7 @@ function GreetingsWords() {
       type='button'
       aria-label='切换问候语'
       onClick={handleChangeGreeting}
-      className='select-none cursor-pointer py-1 px-2 bg-[var(--heo-color-primary-hover)] hover:bg-[var(--heo-color-card-muted)] hover:text-[var(--heo-color-text)] dark:bg-[var(--heo-color-accent)] dark:text-gray-950 dark:hover:text-white dark:hover:bg-black text-sm rounded-lg duration-200 transition-colors'>
+      className='select-none cursor-pointer py-1 px-2.5 bg-white/15 border border-white/15 hover:bg-white hover:text-zinc-950 dark:bg-amber-300 dark:text-gray-950 dark:hover:text-white dark:hover:bg-zinc-950 text-xs font-medium rounded-full duration-200 transition-colors'>
       {greeting}
     </button>
   )

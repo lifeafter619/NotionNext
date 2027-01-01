@@ -149,11 +149,7 @@ export default function PostAdjacent({ prev, next }) {
       let newX = clientX - dragStartRef.current.x
       let newY = clientY - dragStartRef.current.y
 
-      // 边界限制 - 严格防止拖出可视区域
-      // 元素初始固定在 right-10 (40px) bottom-4 (16px)
-      // 假设元素尺寸 w=288px (w-72) -> 实际可能更宽，根据内容自适应
-      // 这里使用 ref 获取实际宽高
-
+      // 边界限制：桌面端默认停靠左下角（left-6 bottom-6），避免与右下角悬浮目录/快捷胶囊重叠
       const element = nextPostRef.current
       if (!element) return
 
@@ -161,21 +157,20 @@ export default function PostAdjacent({ prev, next }) {
       const elementHeight = element.offsetHeight
       const windowWidth = window.innerWidth
       const windowHeight = window.innerHeight
-      const initialRight = 40
-      const initialBottom = 16
+      const initialLeft = 24
+      const initialBottom = 24
 
-      // 计算允许的最大/最小位移
-      const minX = -(windowWidth - initialRight - elementWidth) // 左边界
-      const maxX = initialRight // 右边界
+      const minX = -initialLeft + 10
+      const maxX = Math.max(0, windowWidth - initialLeft - elementWidth - 10)
 
-      const minY = -(windowHeight - initialBottom - elementHeight) // 上边界
-      const maxY = initialBottom // 下边界
+      const minY = -(windowHeight - initialBottom - elementHeight)
+      const maxY = 10
 
       if (newX < minX) newX = minX
-      if (newX > 10) newX = 10
+      if (newX > maxX) newX = maxX
 
       if (newY < minY) newY = minY
-      if (newY > 10) newY = 10
+      if (newY > maxY) newY = maxY
 
       positionRef.current = { x: newX, y: newY }
       element.style.transform = `translate(${newX}px, ${newY}px)`
@@ -227,14 +222,16 @@ export default function PostAdjacent({ prev, next }) {
   return (
     <div id='article-end'>
       {/* 移动端 */}
-      <section className='md:hidden pt-8 text-gray-800 items-center text-xs md:text-sm flex flex-col m-1 '>
+      <section className='md:hidden pt-6 text-zinc-800 items-center text-xs flex flex-col gap-2.5 mx-1'>
         {prev && (
           <SmartLink
             href={getAdjacentHref(prev)}
             passHref
-            className={`${next ? 'rounded-t-xl border-b-0' : 'rounded-xl'} cursor-pointer justify-between space-y-1 px-5 py-6 dark:bg-[#1e1e1e] border dark:border-gray-600 items-center dark:text-white flex flex-col w-full min-h-[4.5rem] duration-200`}>
-            <div className='flex justify-start items-center w-full'>上一篇</div>
-            <div className='flex justify-center items-center text-lg font-bold'>
+            className='heo-surface rounded-xl cursor-pointer justify-between space-y-1 px-5 py-4 items-start dark:text-zinc-100 flex flex-col w-full min-h-[4.5rem] duration-150'>
+            <div className='text-xs font-medium text-zinc-500 dark:text-zinc-400'>
+              上一篇
+            </div>
+            <div className='text-base font-medium tracking-tight line-clamp-2'>
               {prevTitle}
             </div>
           </SmartLink>
@@ -243,21 +240,23 @@ export default function PostAdjacent({ prev, next }) {
           <SmartLink
             href={getAdjacentHref(next)}
             passHref
-            className={`${prev ? 'rounded-b-xl' : 'rounded-xl'} cursor-pointer justify-between space-y-1 px-5 py-6 dark:bg-[#1e1e1e] border dark:border-gray-600 items-center dark:text-white flex flex-col w-full min-h-[4.5rem] duration-200`}>
-            <div className='flex justify-start items-center w-full'>下一篇</div>
-            <div className='flex justify-center items-center text-lg font-bold'>
+            className='heo-surface rounded-xl cursor-pointer justify-between space-y-1 px-5 py-4 items-start dark:text-zinc-100 flex flex-col w-full min-h-[4.5rem] duration-150'>
+            <div className='text-xs font-medium text-zinc-500 dark:text-zinc-400'>
+              下一篇
+            </div>
+            <div className='text-base font-medium tracking-tight line-clamp-2'>
               {nextTitle}
             </div>
           </SmartLink>
         )}
       </section>
 
-      {/* 桌面端 */}
+      {/* 桌面端：停靠左下角，与右下角悬浮目录/快捷栏彻底分离不重叠 */}
       {next && !isClosed && (
         <div
           ref={nextPostRef}
           id='pc-next-post'
-          className={`${isShow ? 'opacity-100' : 'translate-y-24 opacity-0'} hidden md:flex fixed z-40 right-5 bottom-5 duration-200 transition-all`}
+          className={`${isShow ? 'opacity-100' : 'translate-y-24 opacity-0'} hidden md:flex fixed z-40 left-6 bottom-6 duration-200 transition-[opacity,transform]`}
           style={{
             cursor: isDragging ? 'grabbing' : 'move',
             touchAction: 'none',
@@ -269,7 +268,7 @@ export default function PostAdjacent({ prev, next }) {
           }}
           onMouseDown={handleMouseDown}
           onTouchStart={handleTouchStart}>
-          <div className='relative w-80 min-h-24 bg-white dark:bg-[#1e1e1e] border border-gray-200 dark:border-gray-700 rounded-xl shadow-2xl overflow-hidden flex flex-col'>
+          <div className='relative w-80 min-h-24 bg-white/95 dark:bg-[#1f1f26]/95 backdrop-blur-md border border-black/[0.08] dark:border-white/[0.1] rounded-2xl shadow-[var(--geist-shadow-float)] overflow-hidden flex flex-col'>
             {/* 顶部图片部分 */}
             {next.pageCoverThumbnail && (
               <div className='heo-post-cover w-full relative overflow-hidden group'>

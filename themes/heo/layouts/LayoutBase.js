@@ -21,6 +21,8 @@ const LoadingCover = dynamic(() => import('@/components/LoadingCover'), {
   ssr: false
 })
 
+const DESKTOP_SIDEBAR_MIN_WIDTH = 1280
+
 const LayoutBase = props => {
   const { children, slotTop, className, post } = props
   const { fullWidth, isDarkMode } = useGlobal()
@@ -33,22 +35,36 @@ const LayoutBase = props => {
   useEffect(() => {
     if (router.route === '/404') {
       setShowSideRight(false)
-      return
+      return undefined
+    }
+
+    const syncByWidth = () => {
+      setShowSideRight(window.innerWidth >= DESKTOP_SIDEBAR_MIN_WIDTH)
+    }
+
+    syncByWidth()
+
+    if (typeof window.matchMedia === 'function') {
+      const mql = window.matchMedia(
+        `(min-width: ${DESKTOP_SIDEBAR_MIN_WIDTH}px)`
+      )
+      const handleChange = event => setShowSideRight(event.matches)
+      if (typeof mql.addEventListener === 'function') {
+        mql.addEventListener('change', handleChange)
+        return () => mql.removeEventListener('change', handleChange)
+      }
+      mql.addListener?.(handleChange)
+      return () => mql.removeListener?.(handleChange)
     }
 
     let resizeRafId = null
-    const syncSideRightVisibility = () => {
-      setShowSideRight(window.innerWidth >= 1280)
-    }
     const handleResize = () => {
       if (resizeRafId !== null) return
       resizeRafId = window.requestAnimationFrame(() => {
         resizeRafId = null
-        syncSideRightVisibility()
+        syncByWidth()
       })
     }
-
-    syncSideRightVisibility()
     window.addEventListener('resize', handleResize, { passive: true })
     return () => {
       window.removeEventListener('resize', handleResize)
@@ -75,7 +91,7 @@ const LayoutBase = props => {
   const slotRight =
     router.route === '/404' || !showSideRight ? null : <SideRight {...props} />
 
-  const maxWidth = fullWidth ? 'max-w-[96rem] mx-auto' : 'max-w-[86rem]'
+  const maxWidth = fullWidth ? 'max-w-[98rem] mx-auto' : 'max-w-[92rem]'
   const HEO_HERO_BODY_REVERSE = siteConfig(
     'HEO_HERO_BODY_REVERSE',
     false,
@@ -84,7 +100,7 @@ const LayoutBase = props => {
   const HEO_LOADING_COVER = siteConfig('HEO_LOADING_COVER', true, CONFIG)
   const HEO_ANIMATE_ON_SCROLL = siteConfig(
     'HEO_ANIMATE_ON_SCROLL',
-    true,
+    false,
     CONFIG
   )
 
@@ -97,7 +113,7 @@ const LayoutBase = props => {
   return (
     <div
       id='theme-heo'
-      className={`${siteConfig('FONT_STYLE')} bg-[var(--heo-color-bg)] dark:bg-[var(--heo-color-bg-dark)] h-full min-h-screen flex flex-col scroll-smooth`}>
+      className={`${siteConfig('FONT_STYLE')} bg-[var(--heo-color-bg)] dark:bg-[var(--heo-color-bg-dark)] h-full min-h-screen flex flex-col scroll-smooth selection:bg-[#0070f3]/15 selection:text-[#0060df] dark:selection:bg-[#52a8ff]/25 dark:selection:text-[#7cc0ff]`}>
       {router.route !== '/404' && announcementImage && (
         <Head>
           <link
@@ -115,22 +131,22 @@ const LayoutBase = props => {
 
       <main
         id='wrapper-outer'
-        className={`flex-grow w-full ${maxWidth} mx-auto relative md:px-5`}>
+        className={`flex-grow w-full ${maxWidth} mx-auto relative sm:px-5 lg:px-6 ${post ? 'pt-6 md:pt-8' : 'pt-2'}`}>
         <div
           id='container-inner'
-          className={`${HEO_HERO_BODY_REVERSE ? 'flex-row-reverse' : ''} w-full mx-auto lg:flex justify-center relative z-10`}>
-          <div className={`min-w-0 w-full h-auto ${className || ''}`}>
+          className={`${HEO_HERO_BODY_REVERSE ? 'flex-row-reverse' : ''} w-full mx-auto lg:flex items-start justify-center relative z-10`}>
+          <div className={`flex-1 min-w-0 w-full h-auto ${className || ''}`}>
             {slotTop}
             {children}
           </div>
 
           {router.route !== '/404' && (
             <>
-              <div className='hidden xl:block xl:px-2'></div>
+              <div className='hidden min-[1280px]:block min-[1280px]:w-6 flex-shrink-0' />
 
               <div
                 id='sideRightSlot'
-                className='hidden xl:block h-full w-72 flex-shrink-0'>
+                className='hidden min-[1280px]:block h-full w-72 flex-shrink-0'>
                 {showSideRight && slotRight}
               </div>
             </>

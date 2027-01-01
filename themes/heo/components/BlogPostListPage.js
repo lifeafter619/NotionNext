@@ -39,7 +39,7 @@ const BlogPostListPage = ({
       <div id='container' className='w-full'>
         {/* 文章列表 */}
         <div
-          className={`${POST_TWO_COLS && '2xl:grid 2xl:grid-cols-2'} grid-cols-1 gap-5`}>
+          className={`${POST_TWO_COLS ? 'grid grid-cols-1 2xl:grid-cols-2' : 'grid grid-cols-1'} gap-4 md:gap-5`}>
           {safePosts.map((post, index) => (
             <BlogPostCard
               index={index}

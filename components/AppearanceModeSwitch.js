@@ -1,8 +1,40 @@
 import { Moon, Sun } from '@/components/HeroIcons'
 import { useGlobal } from '@/lib/global'
 import { APPEARANCE_MODE } from '@/themes/theme'
-import { IconDeviceDesktop, IconDeviceMobile } from '@tabler/icons-react'
 import { useImperativeHandle } from 'react'
+
+const SystemDesktopIcon = ({ className, ...props }) => (
+  <svg
+    xmlns='http://www.w3.org/2000/svg'
+    viewBox='0 0 24 24'
+    fill='none'
+    stroke='currentColor'
+    strokeWidth={1.6}
+    strokeLinecap='round'
+    strokeLinejoin='round'
+    className={className}
+    {...props}>
+    <rect x='3' y='4' width='18' height='12' rx='2' />
+    <path d='M8 20h8' />
+    <path d='M12 16v4' />
+  </svg>
+)
+
+const SystemMobileIcon = ({ className, ...props }) => (
+  <svg
+    xmlns='http://www.w3.org/2000/svg'
+    viewBox='0 0 24 24'
+    fill='none'
+    stroke='currentColor'
+    strokeWidth={1.6}
+    strokeLinecap='round'
+    strokeLinejoin='round'
+    className={className}
+    {...props}>
+    <rect x='6' y='2.5' width='12' height='19' rx='2.5' />
+    <path d='M11 18h2' />
+  </svg>
+)
 
 const AppearanceModeSwitch = ({
   cRef,
@@ -32,20 +64,20 @@ const AppearanceModeSwitch = ({
   const options = [
     {
       mode: APPEARANCE_MODE.LIGHT,
-      icon: <Sun className='h-5 w-5' />
+      icon: <Sun className='h-4 w-4' />
     },
     {
       mode: APPEARANCE_MODE.SYSTEM,
       icon: (
         <>
-          <IconDeviceMobile
+          <SystemMobileIcon
             aria-hidden='true'
-            className='h-5 w-5 md:hidden'
+            className='h-4 w-4 md:hidden'
             data-testid='system-mobile-icon'
           />
-          <IconDeviceDesktop
+          <SystemDesktopIcon
             aria-hidden='true'
-            className='hidden h-5 w-5 md:block'
+            className='hidden h-4 w-4 md:block'
             data-testid='system-desktop-icon'
           />
         </>
@@ -53,7 +85,7 @@ const AppearanceModeSwitch = ({
     },
     {
       mode: APPEARANCE_MODE.DARK,
-      icon: <Moon className='h-5 w-5' />
+      icon: <Moon className='h-4 w-4' />
     }
   ]
 
@@ -61,7 +93,7 @@ const AppearanceModeSwitch = ({
     <div
       role='group'
       aria-label={locale?.MENU?.APPEARANCE || 'Appearance'}
-      className={`${fullWidth ? 'flex w-full' : 'inline-flex'} items-center gap-1 rounded-xl border border-gray-200 bg-white/90 p-1 text-gray-600 shadow-sm dark:border-gray-700 dark:bg-gray-900/90 dark:text-gray-300 ${className}`}>
+      className={`${fullWidth ? 'flex w-full' : 'inline-flex'} items-center gap-0.5 rounded-full border border-black/10 bg-white/90 p-0.5 text-zinc-600 shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:border-white/15 dark:bg-zinc-900/90 dark:text-zinc-400 ${className}`}>
       {options.map(({ mode, icon }) => {
         const active = appearanceMode === mode
         return (
@@ -72,10 +104,10 @@ const AppearanceModeSwitch = ({
             aria-pressed={active}
             title={labels[mode]}
             onClick={() => setAppearanceMode(mode)}
-            className={`${fullWidth ? 'min-h-11 flex-1' : 'h-9 w-9'} flex shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-amber-400 dark:focus-visible:ring-offset-gray-900 ${
+            className={`${fullWidth ? 'min-h-11 flex-1' : 'h-7 w-7'} flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0070f3] focus-visible:ring-offset-2 dark:focus-visible:ring-[#52a8ff] dark:focus-visible:ring-offset-zinc-950 ${
               active
-                ? 'bg-indigo-600 text-white shadow-sm dark:bg-amber-400 dark:text-gray-950'
-                : 'hover:bg-gray-100 hover:text-gray-950 dark:hover:bg-gray-800 dark:hover:text-white'
+                ? 'bg-zinc-900 text-white shadow-[0_1px_2px_rgba(0,0,0,0.2)] dark:bg-zinc-700 dark:text-white dark:ring-1 dark:ring-white/15'
+                : 'hover:bg-black/[0.06] hover:text-zinc-950 dark:hover:bg-white/10 dark:hover:text-white'
             } ${buttonClassName}`}>
             <span aria-hidden='true' className='flex items-center justify-center'>
               {icon}

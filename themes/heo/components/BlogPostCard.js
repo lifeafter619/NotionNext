@@ -6,11 +6,8 @@ import SmartLink from './HeoLink'
 import CONFIG from '../config'
 import TagItemMini from './TagItemMini'
 
-const OFFSCREEN_CARD_STYLE = {
-  contentVisibility: 'auto',
-  containIntrinsicSize: 'auto 400px',
-  contain: 'layout style'
-}
+// 不在卡片外层叠加 paint containment，避免悬停时四周边框与阴影被裁切
+const OFFSCREEN_CARD_STYLE = undefined
 
 /**
  * 卡片封面的渲染预设（宽高与 sizes）。
@@ -113,24 +110,17 @@ const BlogPostCard = ({
   const summary = getPostText(post?.summary)
   const category = getPostText(post?.category)
   const coverPreset = getPostCardCoverPreset(POST_TWO_COLS)
-  // hover / touch 表示即将打开文章：提前预热文章页头图，
-  // 配合 next/link 的悬停路由预取，点击后文章页立即完整呈现
   const handleWarmArticle = () => warmArticleCover(post)
-
-  // 如果传入了className，则使用传入的样式，否则使用默认样式
-  // 默认样式为：2xl:h-96 2xl:flex-col h-[23rem] md:h-52 md:flex-row
-  // 传入样式为：h-40 text-sm
 
   const isDefaultStyle = !className
   const containerClass = className
-    ? `wow fadeInUp border bg-white dark:bg-[#1e1e1e] flex mb-4 flex-col group w-full dark:border-gray-600 hover:border-indigo-600 dark:hover:border-yellow-600 duration-300 transition-colors justify-between overflow-hidden rounded-xl ${className}`
-    : (POST_TWO_COLS ? '2xl:flex-col' : '') +
-      ` wow fadeInUp border bg-white dark:bg-[#1e1e1e] flex mb-4 flex-col md:flex-row ${reverseCover ? 'md:flex-row-reverse' : ''} group w-full dark:border-gray-600 hover:border-indigo-600  dark:hover:border-yellow-600 duration-300 transition-colors justify-between overflow-hidden rounded-xl`
+    ? `heo-surface heo-surface-interactive flex flex-col group w-full justify-between overflow-hidden rounded-2xl ${className}`
+    : `${POST_TWO_COLS ? '2xl:flex-col 2xl:h-full' : ''} heo-surface heo-surface-interactive flex flex-col md:flex-row ${reverseCover ? 'md:flex-row-reverse' : ''} group w-full justify-between overflow-hidden rounded-2xl`
 
   return (
     <article
       style={index >= 2 ? OFFSCREEN_CARD_STYLE : undefined}
-      className={`${COVER_HOVER_ENLARGE ? 'hover:transition-all duration-150' : ''}`}>
+      className={isDefaultStyle && POST_TWO_COLS ? 'h-full' : undefined}>
       <div data-wow-delay='.2s' className={containerClass}>
         {/* 图片封面 */}
         {showPageCover && (
@@ -151,8 +141,6 @@ const BlogPostCard = ({
               fetchPriority={
                 prioritizeCover && pageCoverThumbnail ? 'high' : undefined
               }
-              // 首屏前两张卡片封面立即并行加载（浏览器原生 eager 调度，自带并发上限）；
-              // 首屏前两张实际有封面的卡片立即加载，避免未优先的 LCP 候选被延后。
               loading={index < 2 || prioritizeCover ? 'eager' : undefined}
               width={coverPreset.width}
               height={coverPreset.height}
@@ -160,7 +148,9 @@ const BlogPostCard = ({
               mobileMaxWidth={480}
               src={pageCoverThumbnail}
               alt={title}
-              className={`h-full w-full object-contain object-center ${COVER_HOVER_ENLARGE ? 'group-hover:scale-105' : ''} group-hover:brightness-75 transition-all duration-500 ease-in-out`} //完整显示原图比例，不被裁剪
+              className={`h-full w-full object-contain object-center ${
+                COVER_HOVER_ENLARGE ? 'group-hover:scale-[1.03]' : ''
+              } transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]`}
             />
           </SmartLink>
         )}
@@ -168,18 +158,18 @@ const BlogPostCard = ({
         {/* 文字区块 */}
         <div
           className={
-            (isDefaultStyle && POST_TWO_COLS ? '2xl:p-4 2xl:w-full' : '') +
-            ` flex ${isDefaultStyle ? 'p-6' : 'p-3'} flex-col justify-between h-48 md:h-auto w-full${showPageCover ? ' md:w-7/12' : ''}`
+            (isDefaultStyle && POST_TWO_COLS ? '2xl:p-5 2xl:w-full' : '') +
+            ` flex ${isDefaultStyle ? 'p-5 sm:p-6' : 'p-3.5'} flex-col justify-between gap-3 flex-1 w-full${showPageCover ? ' md:w-7/12' : ''}`
           }>
-          <header>
-            {/* 分类 */}
+          <header className='space-y-2'>
+            {/* 分类徽章 */}
             {category && (
               <div
-                className={`flex mb-1 items-center ${showPreview ? 'justify-center' : 'justify-start'} hidden md:block flex-wrap dark:text-gray-300 text-gray-600 hover:text-[var(--heo-color-primary)] dark:hover:text-[var(--heo-color-accent)]`}>
+                className={`flex items-center ${showPreview ? 'justify-center' : 'justify-start'} flex-wrap`}>
                 <SmartLink
                   passHref
                   href={`/category/${encodeURIComponent(category)}`}
-                  className='cursor-pointer text-xs font-normal menu-link '>
+                  className='inline-flex items-center rounded-full border border-black/[0.06] dark:border-white/[0.08] bg-[var(--heo-color-card-muted)] dark:bg-white/[0.06] px-2.5 py-0.5 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:border-[var(--geist-border-hover)] hover:text-[var(--heo-color-primary)] dark:hover:text-[var(--heo-color-accent)] transition-colors cursor-pointer menu-link'>
                   {category}
                 </SmartLink>
               </div>
@@ -191,35 +181,33 @@ const BlogPostCard = ({
               passHref
               onMouseEnter={handleWarmArticle}
               onTouchStart={handleWarmArticle}
-              className={
-                ' group-hover:text-[var(--heo-color-primary)] dark:hover:text-[var(--heo-color-accent)] dark:group-hover:text-[var(--heo-color-accent)] text-black dark:text-gray-100  line-clamp-2 replace cursor-pointer text-xl font-extrabold leading-tight'
-              }>
+              className='block group-hover:text-[var(--heo-color-primary)] dark:hover:text-[var(--heo-color-accent)] dark:group-hover:text-[var(--heo-color-accent)] text-zinc-900 dark:text-zinc-100 line-clamp-2 replace cursor-pointer text-lg sm:text-[1.24rem] font-medium tracking-tight leading-snug transition-colors duration-150'>
               {siteConfig('POST_TITLE_ICON') && (
                 <NotionIcon
                   icon={post.pageIcon}
-                  size={24}
-                  className='heo-icon w-6 h-6 mr-1 align-middle transform translate-y-[-8%]' // 专门为 Heo 主题的图标设置样式
+                  size={20}
+                  className='heo-icon w-5 h-5 mr-1.5 inline-block align-[-0.18em]'
                 />
               )}
-              <span className='menu-link '>{title}</span>
+              <span className='menu-link'>{title}</span>
             </SmartLink>
           </header>
 
           {/* 摘要 */}
-          {(!showPreview || showSummary) && (
-            <p className='line-clamp-2 replace text-gray-700  dark:text-gray-300 text-sm font-light leading-tight'>
+          {(!showPreview || showSummary) && summary && (
+            <p className='line-clamp-2 replace text-zinc-600 dark:text-zinc-400 text-[15px] font-normal leading-relaxed'>
               {summary}
             </p>
           )}
 
-          <div className='md:flex-nowrap flex-wrap md:justify-start inline-block'>
-            <div>
-              {' '}
+          {/* 标签组 */}
+          {tagItems.length > 0 && (
+            <div className='flex flex-wrap items-center gap-1.5 pt-1'>
               {tagItems.map(tag => (
                 <TagItemMini key={tag.name} tag={tag} />
               ))}
             </div>
-          </div>
+          )}
         </div>
       </div>
     </article>

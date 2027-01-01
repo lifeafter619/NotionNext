@@ -4,9 +4,9 @@ import PoweredBy from '@/components/PoweredBy'
 import { siteConfig } from '@/lib/config'
 import SocialButton from './SocialButton'
 import SmartLink from './HeoLink'
+
 /**
- * 页脚
- * @returns
+ * 页脚（Vercel 风格极细分隔线 + 克制留白 + 安全区适配）
  */
 const Footer = () => {
   const BEI_AN = siteConfig('BEI_AN')
@@ -16,63 +16,65 @@ const Footer = () => {
     siteConfig('MUSIC_PLAYER') && siteConfig('MUSIC_PLAYER_VISIBLE')
   return (
     <footer
-      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 280px' }}
-      className='relative flex-shrink-0 bg-[var(--heo-color-card)] dark:bg-[var(--heo-color-bg-dark)] justify-center text-center m-auto w-full leading-6  text-gray-600 dark:text-gray-100 text-sm'>
-      {/* 颜色过度区 */}
-      <div
-        id='color-transition'
-        className='h-32 bg-gradient-to-b from-[var(--heo-color-bg)] to-[var(--heo-color-card)] dark:bg-[var(--heo-color-bg-dark)] dark:from-inherit dark:to-inherit'
-      />
-
+      style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 220px' }}
+      className='relative flex-shrink-0 mt-14 border-t border-black/[0.07] dark:border-white/[0.08] bg-[var(--heo-color-card)] dark:bg-[var(--heo-color-bg-dark)] justify-center text-center w-full leading-6 text-zinc-600 dark:text-zinc-400 text-sm'>
       {/* 社交按钮 */}
-      <div className='w-full h-24'>
+      <div className='max-w-[92rem] mx-auto px-4 sm:px-6 py-8'>
         <SocialButton />
       </div>
-
-      <br />
 
       {/* 底部页面信息 */}
       <div
         id='footer-bottom'
-        className={`w-full min-h-20 flex flex-col p-3 lg:flex-row justify-between px-6 items-center bg-[var(--heo-color-card-muted)] dark:bg-[var(--heo-color-card-dark)] border-t dark:border-t-[var(--heo-color-border-dark)] ${
-          reserveMusicPlayerSpace ? 'pb-20' : ''
+        className={`w-full border-t border-black/[0.06] dark:border-white/[0.07] bg-[var(--heo-color-card-muted)]/60 dark:bg-[var(--heo-color-card-dark)]/70 ${
+          reserveMusicPlayerSpace
+            ? 'pb-20'
+            : 'pb-[max(1rem,env(safe-area-inset-bottom))]'
         }`}>
-        <div id='footer-bottom-left' className='text-center lg:text-start'>
-          <PoweredBy />
-          <div className='flex gap-x-1'>
-            <CopyRightDate />
-            <SmartLink
-              href='/about'
-              className='underline font-semibold dark:text-gray-300 '>
-              {siteConfig('AUTHOR')}
-            </SmartLink>
-            {BIO && <span className='mx-1'> | {BIO}</span>}
+        <div className='max-w-[92rem] mx-auto min-h-16 flex flex-col lg:flex-row justify-between items-center gap-3 px-4 sm:px-6 py-4'>
+          <div id='footer-bottom-left' className='text-center lg:text-start space-y-0.5'>
+            <PoweredBy />
+            <div className='flex flex-wrap justify-center lg:justify-start items-center gap-x-1.5 text-xs sm:text-sm'>
+              <CopyRightDate />
+              <SmartLink
+                href='/about'
+                className='font-semibold text-zinc-800 dark:text-zinc-200 hover:text-[var(--heo-color-primary)] dark:hover:text-[var(--heo-color-accent)] hover:underline transition-colors'>
+                {siteConfig('AUTHOR')}
+              </SmartLink>
+              {BIO && (
+                <span className='text-zinc-400 dark:text-zinc-500'>
+                  · {BIO}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
 
-        <div id='footer-bottom-right'>
-          {BEI_AN && (
-            <>
-              <i className='fas fa-shield-alt' />{' '}
-              <a
-                href={BEI_AN_LINK || 'https://beian.miit.gov.cn/'}
-                className='mr-2'>
-                {siteConfig('BEI_AN')}
-              </a>
-            </>
-          )}
-          <BeiAnGongAn />
+          <div
+            id='footer-bottom-right'
+            className='flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs sm:text-sm'>
+            {BEI_AN && (
+              <span className='inline-flex items-center gap-1'>
+                <i aria-hidden='true' className='fas fa-shield-alt text-xs opacity-70' />
+                <a
+                  href={BEI_AN_LINK || 'https://icp.gov.moe/20225199.html'}
+                  target='_blank'
+                  rel='noreferrer'
+                  className='hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors'>
+                  {siteConfig('BEI_AN')}
+                </a>
+              </span>
+            )}
+            <BeiAnGongAn />
 
-          <span className='hidden busuanzi_container_site_pv'>
-            <i className='fas fa-eye' />
-            <span className='px-1 busuanzi_value_site_pv'> </span>{' '}
-          </span>
-          <span className='pl-2 hidden busuanzi_container_site_uv'>
-            <i className='fas fa-users' />{' '}
-            <span className='px-1 busuanzi_value_site_uv'> </span>{' '}
-          </span>
-
-          {/* <h1 className='text-xs pt-4 text-light-400 dark:text-gray-400'>{title} {siteConfig('BIO') && <>|</>} {siteConfig('BIO')}</h1> */}
+            <span className='hidden busuanzi_container_site_pv tabular-nums'>
+              <i aria-hidden='true' className='fas fa-eye' />
+              <span className='px-1 busuanzi_value_site_pv'> </span>
+            </span>
+            <span className='hidden busuanzi_container_site_uv tabular-nums'>
+              <i aria-hidden='true' className='fas fa-users' />
+              <span className='px-1 busuanzi_value_site_uv'> </span>
+            </span>
+          </div>
         </div>
       </div>
     </footer>

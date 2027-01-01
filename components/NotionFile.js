@@ -1,9 +1,13 @@
+import { useEffect, useState } from 'react'
 import NotionLink from '@/components/NotionLink'
 import BLOG from '@/blog.config'
 import { isNotionHostedAssetSource } from '@/lib/notionAssetUrl'
+import {
+  triggerNotionFileDownload,
+  warmNotionFileProxy
+} from '@/lib/utils/fileDownload'
 
 const DEFAULT_NOTION_HOST = 'https://www.notion.so'
-const FILE_PROXY_PROBE_TIMEOUT_MS = 3500
 
 export function buildNotionFileDownloadUrl({
   id,
@@ -80,6 +84,40 @@ export default function NotionFile({ block, className }) {
       })
     : source
   const href = proxyHref || fallbackHref
+  const [resolvedHref, setResolvedHref] = useState(href)
+  const [isReady, setIsReady] = useState(!proxyHref)
+
+  useEffect(() => {
+    setResolvedHref(href)
+    setIsReady(!proxyHref)
+    if (!proxyHref || typeof window === 'undefined') return undefined
+
+    let active = true
+    let idleId = null
+    let timerId = null
+
+    const prepare = () => {
+      void warmNotionFileProxy(proxyHref, fallbackHref).then(status => {
+        if (!active) return
+        setResolvedHref(
+          status === 'ok' || !fallbackHref ? proxyHref : fallbackHref
+        )
+        setIsReady(true)
+      })
+    }
+
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(prepare, { timeout: 800 })
+    } else {
+      timerId = window.setTimeout(prepare, 150)
+    }
+
+    return () => {
+      active = false
+      if (idleId !== null) window.cancelIdleCallback?.(idleId)
+      if (timerId !== null) window.clearTimeout(timerId)
+    }
+  }, [href, proxyHref, fallbackHref])
 
   if (!href) return null
 
@@ -87,9 +125,20 @@ export default function NotionFile({ block, className }) {
     <div className={['notion-file', className].filter(Boolean).join(' ')}>
       <NotionLink
         className='notion-file-link'
-        href={href}
+        href={resolvedHref || href}
+        data-notion-file-ready={isReady ? 'true' : undefined}
+        onMouseEnter={
+          proxyHref && !isReady
+            ? () => void warmNotionFileProxy(proxyHref, fallbackHref)
+            : undefined
+        }
+        onFocus={
+          proxyHref && !isReady
+            ? () => void warmNotionFileProxy(proxyHref, fallbackHref)
+            : undefined
+        }
         onClick={
-          proxyHref
+          proxyHref && !isReady
             ? event =>
                 probeNotionFileProxy({
                   event,
@@ -103,6 +152,10 @@ export default function NotionFile({ block, className }) {
           <div className='notion-file-title'>{title}</div>
           {size && <div className='notion-file-size'>{size}</div>}
         </div>
+        <span className='notion-file-action' aria-hidden='true'>
+          <DownloadArrowIcon className='notion-file-action-icon' />
+          <span>下载</span>
+        </span>
       </NotionLink>
     </div>
   )
@@ -121,24 +174,11 @@ async function probeNotionFileProxy({ event, proxyHref, fallbackHref }) {
   }
 
   event.preventDefault()
-  const controller = new AbortController()
-  const timeout = setTimeout(
-    () => controller.abort(),
-    FILE_PROXY_PROBE_TIMEOUT_MS
-  )
-
-  try {
-    const response = await fetch(proxyHref, {
-      method: 'HEAD',
-      signal: controller.signal
-    })
-    if (!response.ok) throw new Error(`Proxy responded with ${response.status}`)
-    window.location.assign(proxyHref)
-  } catch {
-    window.location.assign(fallbackHref)
-  } finally {
-    clearTimeout(timeout)
-  }
+  await triggerNotionFileDownload({
+    proxyHref,
+    fallbackHref,
+    element: event.currentTarget
+  })
 }
 
 function isNotionHostedFileSource(source) {
@@ -155,6 +195,25 @@ function getPlainText(value) {
     })
     .join('')
     .trim()
+}
+
+function DownloadArrowIcon(props) {
+  return (
+    <svg
+      {...props}
+      viewBox='0 0 24 24'
+      fill='none'
+      stroke='currentColor'
+      strokeWidth='2'
+      strokeLinecap='round'
+      strokeLinejoin='round'
+      aria-hidden='true'
+      focusable='false'>
+      <path d='M12 4v11' />
+      <path d='m7 11 5 5 5-5' />
+      <path d='M5 20h14' />
+    </svg>
+  )
 }
 
 function FileIcon(props) {

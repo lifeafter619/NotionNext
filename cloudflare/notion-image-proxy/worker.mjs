@@ -146,6 +146,19 @@ export default {
       } catch (_) {}
       if (cached) {
         const headers = new Headers(cached.headers)
+        const cachedKey =
+          routeKind === 'r2-file'
+            ? safeDecode(url.pathname.slice(R2_FILE_ROUTE_PREFIX.length))
+            : ''
+        const l1Disposition = resolveDownloadDisposition(
+          url,
+          routeKind,
+          cachedKey,
+          headers.get('content-disposition')
+        )
+        if (l1Disposition) {
+          headers.set('Content-Disposition', l1Disposition)
+        }
         headers.set('Cache-Control', browserCacheControl(policy))
         headers.set('X-Notion-Image-Proxy-Edge-Cache', 'HIT')
         headers.set('Server-Timing', 'cache;desc="L1-HIT"')
@@ -177,20 +190,42 @@ export default {
     // Layer 2: R2 persistence — global and durable. A colo that has never
     // seen an asset reads it from R2 in ~50-100ms instead of going back to
     // Notion in seconds, then repopulates its local Cache API copy.
-    const bucket = canReadCache ? getAssetBucket(env) : null
+    // Also serve Range (206 Partial Content) requests for /signed/ files from
+    // R2 when already persisted so multi-thread / resumable downloads never
+    // fall back to Notion S3.
+    const canReadR2 = canReadCache || (routeKind === 'file' && hasRange)
+    const bucket = canReadR2 ? getAssetBucket(env) : null
     const r2KeyInfo =
       bucket || policy.immutable ? await createR2KeyInfo(canonicalUrl) : null
     const r2Key = bucket ? r2KeyInfo?.key : null
     const fallbackEtag = r2KeyInfo ? `"nip-${r2KeyInfo.hash.slice(0, 16)}"` : null
 
     if (bucket && r2Key) {
-      if (isHead && typeof bucket.head === 'function') {
+      if (routeKind === 'file' && hasRange) {
+        const rangeResponse = await tryRespondRangeFromR2(
+          bucket,
+          r2Key,
+          request,
+          policy,
+          fallbackEtag,
+          url,
+          routeKind
+        )
+        if (rangeResponse) return rangeResponse
+      } else if (isHead && typeof bucket.head === 'function') {
         let headObj = null
         try {
           headObj = await bucket.head(r2Key)
         } catch (_) {}
         if (headObj) {
-          return respondHeadFromR2(headObj, request, policy, fallbackEtag)
+          return respondHeadFromR2(
+            headObj,
+            request,
+            policy,
+            fallbackEtag,
+            url,
+            routeKind
+          )
         }
       } else if (!isHead) {
         let stored = null
@@ -202,7 +237,9 @@ export default {
             edgeCache,
             edgeCacheKey,
             ctx,
-            fallbackEtag
+            fallbackEtag,
+            url,
+            routeKind
           })
         }
       }
@@ -308,6 +345,15 @@ export default {
     }
 
     const headers = copyAssetHeaders(upstreamResponse.headers)
+    const resolvedDisposition = resolveDownloadDisposition(
+      url,
+      routeKind,
+      '',
+      headers.get('content-disposition')
+    )
+    if (resolvedDisposition) {
+      headers.set('Content-Disposition', resolvedDisposition)
+    }
     if (!headers.has('etag') && fallbackEtag && !isPartialRequest) {
       headers.set('ETag', fallbackEtag)
     }
@@ -465,8 +511,102 @@ function canonicalizeAssetUrl(url, routeKind) {
     }
   }
 
+  if (routeKind === 'r2-file' || routeKind === 'file') {
+    normalized.searchParams.delete('download')
+    normalized.searchParams.delete('filename')
+  }
+
   normalized.searchParams.sort()
   return normalized
+}
+
+function inferSignedFileFilename(url) {
+  if (!url?.pathname?.startsWith('/signed/')) return ''
+  const decoded = safeDecode(url.pathname.slice('/signed/'.length))
+  if (!decoded) return ''
+
+  if (decoded.startsWith('attachment:')) {
+    const parts = decoded.split(':')
+    return parts.slice(2).join(':') || ''
+  }
+
+  try {
+    const parsed = new URL(decoded)
+    return safeDecode(parsed.pathname.split('/').filter(Boolean).pop() || '')
+  } catch (_) {
+    return ''
+  }
+}
+
+function hasCleanAttachmentDisposition(existingDisposition) {
+  if (!existingDisposition) return false
+  const lower = existingDisposition.toLowerCase()
+  if (!lower.includes('attachment')) return false
+  const hasFilenameParam =
+    /filename\*\s*=\s*utf-8''[^;\s]+/i.test(existingDisposition) ||
+    /filename\s*=\s*"?[^";\r\n]+"?/i.test(existingDisposition)
+  if (!hasFilenameParam) return false
+
+  const filenameMatch = existingDisposition.match(
+    /filename\s*=\s*"?([^";\r\n]+)"?/i
+  )
+  const rawName = filenameMatch?.[1]?.trim() || ''
+  if (!rawName) return true
+  if (/^attachment[:_]/i.test(rawName)) return false
+  if (
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\.[a-z0-9]+)?$/i.test(
+      rawName
+    )
+  ) {
+    return false
+  }
+  return true
+}
+
+function buildContentDisposition(rawName) {
+  const cleanName =
+    rawName
+      .replace(/[\r\n"]/g, '')
+      .replace(/[\\/]/g, '_')
+      .trim() || 'download'
+  const asciiName = cleanName.replace(/[^\x20-\x7e]/g, '_')
+  return `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(cleanName)}`
+}
+
+function resolveDownloadDisposition(
+  url,
+  routeKind,
+  fallbackKey = '',
+  existingDisposition = ''
+) {
+  if (routeKind !== 'r2-file' && routeKind !== 'file') return null
+  const wantsDownload = url.searchParams.get('download')
+  const explicitFilename = url.searchParams.get('filename')
+  const explicitRequest =
+    wantsDownload === '1' || wantsDownload === 'true' || Boolean(explicitFilename)
+
+  if (explicitRequest) {
+    const rawName =
+      explicitFilename ||
+      (routeKind === 'file' ? inferSignedFileFilename(url) : '') ||
+      fallbackKey.split('/').filter(Boolean).pop() ||
+      safeDecode(url.pathname.split('/').filter(Boolean).pop() || '') ||
+      'download'
+    return buildContentDisposition(rawName)
+  }
+
+  // For Notion /signed/ file downloads, preserve a clean upstream
+  // Content-Disposition when present, and synthesize one from the original
+  // attachment/S3 filename whenever upstream omits it or returns a mangled
+  // attachment:/UUID name so browsers save the file with its real name.
+  if (routeKind === 'file' && !hasCleanAttachmentDisposition(existingDisposition)) {
+    const inferred = inferSignedFileFilename(url)
+    if (inferred) {
+      return buildContentDisposition(inferred)
+    }
+  }
+
+  return null
 }
 
 // Same-normalization as the upstream URL: sorting the query collapses
@@ -613,21 +753,107 @@ function buildHeadersFromR2Meta(meta, policy, fallbackEtag) {
   return headers
 }
 
-function respondHeadFromR2(meta, request, policy, fallbackEtag) {
+function respondHeadFromR2(
+  meta,
+  request,
+  policy,
+  fallbackEtag,
+  url,
+  routeKind
+) {
   const headers = buildHeadersFromR2Meta(meta, policy, fallbackEtag)
+  const disposition = resolveDownloadDisposition(
+    url,
+    routeKind,
+    '',
+    headers.get('content-disposition')
+  )
+  if (disposition) {
+    headers.set('Content-Disposition', disposition)
+  }
   if (isNotModified(request.headers, headers)) {
     return new Response(null, { status: 304, headers })
   }
   return new Response(null, { status: 200, headers })
 }
 
+async function tryRespondRangeFromR2(
+  bucket,
+  r2Key,
+  request,
+  policy,
+  fallbackEtag,
+  url,
+  routeKind
+) {
+  if (typeof bucket.head !== 'function') return null
+  let meta = null
+  try {
+    meta = await bucket.head(r2Key)
+  } catch (_) {}
+  if (!meta) return null
+
+  const rangeHeader = request.headers.get('range')
+  const parsed = parseByteRangeHeader(rangeHeader, meta.size)
+  if (parsed?.invalid) {
+    return new Response(null, {
+      status: 416,
+      headers: {
+        ...CORS_HEADERS,
+        'Content-Range': `bytes */${meta.size}`
+      }
+    })
+  }
+  if (!parsed) return null
+
+  let stored = null
+  try {
+    stored = await bucket.get(r2Key, {
+      range: { offset: parsed.offset, length: parsed.length }
+    })
+  } catch (_) {}
+  if (!stored || !stored.body) return null
+
+  const headers = buildHeadersFromR2Meta(stored, policy, fallbackEtag)
+  const disposition = resolveDownloadDisposition(
+    url,
+    routeKind,
+    '',
+    headers.get('content-disposition')
+  )
+  if (disposition) {
+    headers.set('Content-Disposition', disposition)
+  }
+  headers.set('Accept-Ranges', 'bytes')
+  headers.set('Content-Length', String(parsed.length))
+  headers.set(
+    'Content-Range',
+    `bytes ${parsed.start}-${parsed.end}/${meta.size}`
+  )
+  headers.set('Cache-Control', 'no-store, max-age=0')
+  headers.set('Cloudflare-CDN-Cache-Control', 'no-store')
+  return new Response(request.method === 'HEAD' ? null : stored.body, {
+    status: 206,
+    headers
+  })
+}
+
 function respondFromR2(
   stored,
   request,
   policy,
-  { edgeCache, edgeCacheKey, ctx, fallbackEtag }
+  { edgeCache, edgeCacheKey, ctx, fallbackEtag, url, routeKind }
 ) {
   const headers = buildHeadersFromR2Meta(stored, policy, fallbackEtag)
+  const disposition = resolveDownloadDisposition(
+    url,
+    routeKind,
+    '',
+    headers.get('content-disposition')
+  )
+  if (disposition) {
+    headers.set('Content-Disposition', disposition)
+  }
 
   if (isNotModified(request.headers, headers)) {
     if (stored.body) {
@@ -715,6 +941,7 @@ async function serveBucketFile(
 
   const rangeHeader = request.headers.get('range')
   const isHead = request.method === 'HEAD'
+  const downloadDisposition = resolveDownloadDisposition(url, 'r2-file', key)
 
   if (isHead && !rangeHeader && typeof bucket.head === 'function') {
     let headObj = null
@@ -725,6 +952,9 @@ async function serveBucketFile(
       return textResponse(request, 404, 'Not found')
     }
     const headers = buildBucketFileHeaders(headObj, key, policy)
+    if (downloadDisposition) {
+      headers.set('Content-Disposition', downloadDisposition)
+    }
     if (isNotModified(request.headers, headers)) {
       return new Response(null, { status: 304, headers })
     }
@@ -771,6 +1001,9 @@ async function serveBucketFile(
   }
 
   const headers = buildBucketFileHeaders(object, key, policy)
+  if (downloadDisposition) {
+    headers.set('Content-Disposition', downloadDisposition)
+  }
 
   if (resolvedRange && object.size !== undefined && object.size !== null) {
     headers.set('Content-Length', String(resolvedRange.length))
@@ -846,21 +1079,35 @@ function buildBucketFileHeaders(object, key, policy) {
 function guessContentType(key) {
   const extension = key.slice(key.lastIndexOf('.') + 1).toLowerCase()
   const types = {
+    '7z': 'application/x-7z-compressed',
+    apk: 'application/vnd.android.package-archive',
     avif: 'image/avif',
     bmp: 'image/bmp',
+    csv: 'text/csv; charset=utf-8',
+    dmg: 'application/x-apple-diskimage',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    exe: 'application/vnd.microsoft.portable-executable',
     gif: 'image/gif',
+    gz: 'application/gzip',
     ico: 'image/x-icon',
     jpeg: 'image/jpeg',
     jpg: 'image/jpeg',
     json: 'application/json',
+    md: 'text/markdown; charset=utf-8',
     mp3: 'audio/mpeg',
     mp4: 'video/mp4',
     pdf: 'application/pdf',
     png: 'image/png',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    rar: 'application/vnd.rar',
     svg: 'image/svg+xml',
+    tar: 'application/x-tar',
     txt: 'text/plain; charset=utf-8',
+    wasm: 'application/wasm',
     webm: 'video/webm',
-    webp: 'image/webp'
+    webp: 'image/webp',
+    xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    zip: 'application/zip'
   }
   return types[extension] || 'application/octet-stream'
 }

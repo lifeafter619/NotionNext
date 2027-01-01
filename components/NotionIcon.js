@@ -16,12 +16,16 @@ const NotionIcon = ({ icon }) => {
         src={icon}
         width={32}
         height={32}
-        className='w-8 h-8 my-auto inline mr-1'
+        className='w-8 h-8 inline-block shrink-0 align-middle mr-2'
       />
     )
   }
 
-  return <span className='mr-1'>{icon}</span>
+  return (
+    <span className='inline-flex items-center justify-center leading-none shrink-0 mr-2'>
+      {icon}
+    </span>
+  )
 }
 
 export default NotionIcon

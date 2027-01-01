@@ -1,4 +1,3 @@
-// import Image from 'next/image'
 import { ArrowSmallRight, PlusSmall } from '@/components/HeroIcons'
 import LazyImage from '@/components/LazyImage'
 import { siteConfig } from '@/lib/config'
@@ -64,28 +63,21 @@ function useDesktopImages() {
 }
 
 /**
- * 顶部英雄区
- * 左右布局，
- * 左侧：banner组
- * 右侧：今日卡牌遮罩
- * @returns
+ * 顶部英雄区（保留 Heo 双栏 Bento 骨架，升级 Vercel 质感阴影与无重排交互）
  */
 const Hero = props => {
   const HEO_HERO_REVERSE = siteConfig('HEO_HERO_REVERSE', false, CONFIG)
   return (
     <div
       id='hero-wrapper'
-      className='recent-top-post-group w-full overflow-hidden select-none px-5 mb-4'>
+      className='recent-top-post-group w-full overflow-x-clip select-none px-4 sm:px-5 lg:px-6 py-1 mb-4'>
       <div
         id='hero'
         style={{ zIndex: 1 }}
         className={`${HEO_HERO_REVERSE ? 'xl:flex-row-reverse' : ''}
-           recent-post-top rounded-[12px] 2xl:px-5 recent-top-post-group max-w-[86rem] overflow-hidden w-full mx-auto flex-row flex-nowrap flex relative`}>
-        {/* 左侧banner组 */}
+           recent-post-top rounded-2xl recent-top-post-group max-w-[92rem] overflow-visible w-full mx-auto flex-row flex-nowrap flex gap-3 relative`}>
+        {/* 左侧 banner 组 */}
         <BannerGroup {...props} />
-
-        {/* 中间留白 */}
-        <div className='px-1.5 h-full'></div>
 
         {/* 右侧置顶文章组 */}
         <TopGroup {...props} />
@@ -94,37 +86,24 @@ const Hero = props => {
   )
 }
 
-/**
- * 英雄区左侧banner组
- * @returns
- */
 function BannerGroup(props) {
   return (
-    // 左侧英雄区
     <div
       id='bannerGroup'
-      className='flex flex-col justify-between flex-none xl:flex-1 mr-2 max-w-[42rem] snap-start'>
-      {/* 动图 */}
+      className='flex flex-col justify-between flex-none xl:flex-1 max-w-[46rem] snap-start'>
       <Banner {...props} />
-      {/* 导航分类 */}
       <GroupMenu />
     </div>
   )
 }
 
-/**
- * 英雄区左上角banner动图
- * @returns
- */
 function Banner(props) {
   const router = useRouter()
   const { allNavPages = [] } = props
   const navPages = Array.isArray(allNavPages)
     ? allNavPages.filter(post => post?.href || post?.slug)
     : []
-  /**
-   * 随机跳转文章
-   */
+
   function handleClickBanner() {
     if (navPages.length === 0) return
 
@@ -132,7 +111,6 @@ function Banner(props) {
     pushPost(router, navPages[randomIndex])
   }
 
-  // 遮罩文字
   const coverTitle = siteConfig('HEO_HERO_COVER_TITLE', null, CONFIG)
 
   return (
@@ -148,16 +126,16 @@ function Banner(props) {
       role='button'
       tabIndex={0}
       aria-label='随机打开一篇文章'
-      className='hidden xl:flex xl:flex-col group h-full bg-[var(--heo-color-card)] dark:bg-[var(--heo-color-card-dark)] rounded-xl border dark:border-gray-700 mb-3 relative overflow-hidden'>
+      className='hidden xl:flex xl:flex-col group h-full heo-surface heo-grid-backdrop rounded-2xl mb-3 relative overflow-hidden cursor-pointer'>
       <div
         id='banner-title'
-        className='z-10 flex flex-col absolute top-10 left-10'>
-        <div className='text-4xl font-bold mb-3  dark:text-white'>
+        className='z-10 flex flex-col absolute top-9 left-9'>
+        <div className='text-[2.1rem] font-medium tracking-tight leading-[1.22] mb-3 text-zinc-900 dark:text-zinc-50'>
           {siteConfig('HEO_HERO_TITLE_1', null, CONFIG)}
           <br />
           {siteConfig('HEO_HERO_TITLE_2', null, CONFIG)}
         </div>
-        <div className='text-xs text-gray-600  dark:text-gray-200'>
+        <div className='inline-flex items-center w-fit rounded-full border border-black/[0.08] dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.06] backdrop-blur-sm px-3 py-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 shadow-[var(--geist-shadow-sm)]'>
           {siteConfig('HEO_HERO_TITLE_3', null, CONFIG)}
         </div>
       </div>
@@ -165,17 +143,16 @@ function Banner(props) {
       {/* 斜向滚动的图标 */}
       <TagsGroupBar />
 
-      {/* 遮罩 */}
+      {/* 遮罩：克制的毛玻璃态 + 平滑位移动效 */}
       <div
         id='banner-cover'
-        style={{ backdropFilter: 'blur(15px)' }}
-        className={
-          'z-20 rounded-xl overflow-hidden opacity-0 group-hover:opacity-100 duration-300 transition-all bg-[var(--heo-color-primary)] dark:bg-[var(--heo-color-accent)] dark:text-white cursor-pointer absolute w-full h-full top-0 flex justify-start items-center'
-        }>
-        <div className='ml-12 -translate-x-32 group-hover:translate-x-0 duration-300 transition-all ease-in'>
-          <div className='text-7xl text-white font-extrabold'>{coverTitle}</div>
-          <div className='-ml-3 text-gray-300'>
-            <ArrowSmallRight className={'w-24 h-24 stroke-2'} />
+        className='z-20 rounded-2xl overflow-hidden opacity-0 group-hover:opacity-100 duration-300 transition-opacity backdrop-blur-md bg-[#121629]/90 dark:bg-[#14141b]/90 text-white cursor-pointer absolute inset-0 flex justify-start items-center'>
+        <div className='ml-10 -translate-x-8 group-hover:translate-x-0 duration-300 transition-transform ease-[cubic-bezier(0.16,1,0.3,1)] flex items-center gap-4'>
+          <div className='text-5xl text-white font-medium tracking-tight'>
+            {coverTitle}
+          </div>
+          <div className='text-white/75'>
+            <ArrowSmallRight className='w-12 h-12 stroke-[1.75]' />
           </div>
         </div>
       </div>
@@ -183,10 +160,6 @@ function Banner(props) {
   )
 }
 
-/**
- * 图标滚动标签组
- * 英雄区左上角banner条中斜向滚动的图标
- */
 const TagsGroupBar = memo(function TagsGroupBar() {
   const showDesktopImages = useDesktopImages()
   const icons = siteConfig('HEO_GROUP_ICONS', null, CONFIG)
@@ -197,16 +170,14 @@ const TagsGroupBar = memo(function TagsGroupBar() {
   if (!showDesktopImages) return null
 
   return (
-    <div className='tags-group-all flex -rotate-[30deg] h-full'>
+    <div className='tags-group-all flex -rotate-[26deg] h-full opacity-90'>
       <div className='tags-group-wrapper flex flex-nowrap absolute top-16'>
         {groupIcons?.map((g, index) => {
           return (
-            <div key={index} className='tags-group-icon-pair ml-6 select-none'>
+            <div key={index} className='tags-group-icon-pair ml-5 select-none'>
               <div
                 style={{ background: g.color_1 }}
-                className={
-                  'tags-group-icon w-28 h-28 rounded-3xl flex items-center justify-center text-white text-lg font-bold shadow-md'
-                }>
+                className='tags-group-icon w-24 h-24 rounded-2xl flex items-center justify-center text-white text-lg font-bold shadow-[0_6px_18px_-6px_rgba(15,23,42,0.22)] ring-1 ring-black/[0.06]'>
                 <LazyImage
                   width={80}
                   height={80}
@@ -220,9 +191,7 @@ const TagsGroupBar = memo(function TagsGroupBar() {
               </div>
               <div
                 style={{ background: g.color_2 }}
-                className={
-                  'tags-group-icon  mt-5 w-28 h-28 rounded-3xl flex items-center justify-center text-white text-lg font-bold shadow-md'
-                }>
+                className='tags-group-icon mt-4 w-24 h-24 rounded-2xl flex items-center justify-center text-white text-lg font-bold shadow-[0_6px_18px_-6px_rgba(15,23,42,0.22)] ring-1 ring-black/[0.06]'>
                 <LazyImage
                   width={80}
                   height={80}
@@ -243,8 +212,8 @@ const TagsGroupBar = memo(function TagsGroupBar() {
 })
 
 /**
- * 英雄区左下角3个指定分类按钮
- * @returns
+ * 英雄区左下角 3 个置顶分类卡：
+ * 移除引起布局重排的 xl:hover:w-1/2 宽度动画，改为纯 GPU 位移与精致渐变阴影层次
  */
 function GroupMenu() {
   const url_1 = siteConfig('HEO_HERO_CATEGORY_1', {}, CONFIG)?.url || ''
@@ -254,49 +223,50 @@ function GroupMenu() {
   const url_3 = siteConfig('HEO_HERO_CATEGORY_3', {}, CONFIG)?.url || ''
   const title_3 = siteConfig('HEO_HERO_CATEGORY_3', {}, CONFIG)?.title || ''
 
+  const tileBase =
+    'group relative overflow-hidden flex h-20 flex-1 justify-start items-center text-white rounded-2xl border border-white/15 shadow-[0_8px_22px_-8px_rgba(15,23,42,0.28)] transition-[transform,box-shadow] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-10px_rgba(15,23,42,0.38)]'
+
   return (
-    <div className='h-[165px] select-none xl:h-20 flex flex-col justify-between xl:space-y-0 xl:flex-row w-28 lg:w-48 xl:w-full xl:flex-nowrap xl:space-x-3'>
+    <div className='h-[168px] select-none xl:h-20 flex flex-col justify-between gap-2.5 xl:flex-row w-28 sm:w-40 lg:w-48 xl:w-full xl:flex-nowrap xl:gap-3'>
       <SmartLink
         href={url_1 || '#'}
-        className='group relative overflow-hidden bg-gradient-to-r from-blue-500 to-blue-400 flex h-20 justify-start items-center text-white rounded-xl xl:hover:w-1/2 xl:w-1/3 transition-all duration-500 ease-in'>
-        <div className='font-bold lg:text-lg  pl-5 relative -mt-2'>
+        className={`${tileBase} bg-gradient-to-br from-[#4f65f0] to-[#3b82f6]`}>
+        <div className='font-medium text-sm sm:text-base lg:text-lg pl-4 sm:pl-5 relative z-10 tracking-tight'>
           {title_1}
-          <span className='absolute -bottom-0.5 left-5 w-5 h-0.5 bg-white rounded-full'></span>
+          <span className='block mt-1 w-5 h-0.5 bg-white/75 rounded-full transition-transform duration-200 origin-left group-hover:scale-x-150' />
         </div>
-        <div className='hidden lg:block absolute right-6  duration-700 ease-in-out transition-all scale-[2] translate-y-6 rotate-12 opacity-20 group-hover:opacity-80 group-hover:scale-100 group-hover:translate-y-0 group-hover:rotate-0'>
-          <i className='fa-solid fa-star text-4xl'></i>
+        <div className='hidden lg:block absolute right-4 duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transition-[transform,opacity] scale-125 translate-y-3 rotate-12 opacity-20 group-hover:opacity-45 group-hover:scale-100 group-hover:translate-y-0 group-hover:rotate-0'>
+          <i aria-hidden='true' className='fa-solid fa-star text-3xl' />
         </div>
       </SmartLink>
+
       <SmartLink
         href={url_2 || '#'}
-        className='group relative overflow-hidden bg-gradient-to-r from-red-500 to-yellow-500 flex h-20 justify-start items-center text-white rounded-xl xl:hover:w-1/2 xl:w-1/3 transition-all duration-500 ease-in'>
-        <div className='font-bold lg:text-lg pl-5 relative -mt-2'>
+        className={`${tileBase} bg-gradient-to-br from-[#f97316] to-[#ec4899]`}>
+        <div className='font-medium text-sm sm:text-base lg:text-lg pl-4 sm:pl-5 relative z-10 tracking-tight'>
           {title_2}
-          <span className='absolute -bottom-0.5 left-5 w-5 h-0.5 bg-white rounded-full'></span>
+          <span className='block mt-1 w-5 h-0.5 bg-white/75 rounded-full transition-transform duration-200 origin-left group-hover:scale-x-150' />
         </div>
-        <div className='hidden lg:block absolute right-6  duration-700 ease-in-out transition-all scale-[2] translate-y-6 rotate-12 opacity-20 group-hover:opacity-80 group-hover:scale-100 group-hover:translate-y-0 group-hover:rotate-0'>
-          <i className='fa-solid fa-fire-flame-curved text-4xl'></i>
+        <div className='hidden lg:block absolute right-4 duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transition-[transform,opacity] scale-125 translate-y-3 rotate-12 opacity-20 group-hover:opacity-45 group-hover:scale-100 group-hover:translate-y-0 group-hover:rotate-0'>
+          <i aria-hidden='true' className='fa-solid fa-fire-flame-curved text-3xl' />
         </div>
       </SmartLink>
-      {/* 第三个标签在小屏上不显示 */}
+
       <SmartLink
         href={url_3 || '#'}
-        className='group relative overflow-hidden bg-gradient-to-r from-teal-300 to-cyan-300 hidden h-20 xl:flex justify-start items-center text-white rounded-xl xl:hover:w-1/2 xl:w-1/3 transition-all duration-500 ease-in'>
-        <div className='font-bold text-lg pl-5 relative -mt-2'>
+        className={`${tileBase} hidden xl:flex bg-gradient-to-br from-[#0ea5e9] to-[#14b8a6]`}>
+        <div className='font-medium text-lg pl-5 relative z-10 tracking-tight'>
           {title_3}
-          <span className='absolute -bottom-0.5 left-5 w-5 h-0.5 bg-white rounded-full'></span>
+          <span className='block mt-1 w-5 h-0.5 bg-white/75 rounded-full transition-transform duration-200 origin-left group-hover:scale-x-150' />
         </div>
-        <div className='absolute right-6 duration-700 ease-in-out transition-all scale-[2] translate-y-6 rotate-12 opacity-20 group-hover:opacity-80 group-hover:scale-100 group-hover:translate-y-0 group-hover:rotate-0'>
-          <i className='fa-solid fa-book-bookmark text-4xl '></i>
+        <div className='absolute right-4 duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transition-[transform,opacity] scale-125 translate-y-3 rotate-12 opacity-20 group-hover:opacity-45 group-hover:scale-100 group-hover:translate-y-0 group-hover:rotate-0'>
+          <i aria-hidden='true' className='fa-solid fa-book-bookmark text-3xl' />
         </div>
       </SmartLink>
     </div>
   )
 }
 
-/**
- * 置顶文章区域
- */
 function TopGroup(props) {
   const { latestPosts, allNavPages, siteInfo } = props
   const { locale } = useGlobal()
@@ -305,7 +275,6 @@ function TopGroup(props) {
     todayCardRef.current?.coverUp?.()
   }
 
-  // 获取置顶推荐文章
   const topPosts = getTopPosts({ latestPosts, allNavPages })
 
   return (
@@ -313,10 +282,9 @@ function TopGroup(props) {
       id='hero-right-wrapper'
       onMouseLeave={handleMouseLeave}
       className='flex-1 min-w-0 relative snap-start'>
-      {/* 置顶推荐文章 */}
       <div
         id='top-group'
-        className='w-full flex space-x-3 xl:space-x-0 xl:grid xl:grid-cols-3 xl:gap-3 xl:h-[342px] overflow-x-auto xl:overflow-visible snap-x snap-mandatory pb-1 xl:pb-0'>
+        className='w-full flex gap-3 xl:grid xl:grid-cols-3 xl:gap-3 xl:h-[342px] overflow-x-auto xl:overflow-visible snap-x snap-mandatory pb-1 xl:pb-0'>
         {topPosts?.map((p, index) => {
           const href = getPostHref(p)
           const headerImage = p?.pageCoverThumbnail || siteInfo?.pageCover
@@ -329,28 +297,30 @@ function TopGroup(props) {
               onMouseEnter={handleWarmArticle}
               onTouchStart={handleWarmArticle}
               className='block shrink-0 w-full min-w-full sm:w-52 sm:min-w-[13rem] xl:min-w-0 xl:w-full snap-start'>
-              <div className='cursor-pointer h-[164px] group relative flex flex-col w-full overflow-hidden shadow bg-white dark:bg-black dark:text-white rounded-xl'>
-                {headerImage ? (
-                  <LazyImage
-                    loading={index === 0 ? 'eager' : undefined}
-                    fetchPriority='low'
-                    width={480}
-                    height={210}
-                    sizes='(min-width: 1280px) 18vw, (min-width: 640px) 13rem, calc(100vw - 2.5rem)'
-                    className='heo-post-cover w-full flex-none object-cover object-center'
-                    alt={title}
-                    src={headerImage}
-                  />
-                ) : (
-                  <div className='heo-post-cover w-full flex-none bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400'>
-                    <i className='fas fa-file-lines text-2xl' />
-                  </div>
-                )}
-                <div className='group-hover:text-indigo-600 dark:group-hover:text-yellow-600 line-clamp-2 overflow-hidden m-2 font-semibold'>
+              <div className='heo-surface heo-surface-interactive cursor-pointer h-[166px] group relative flex flex-col w-full overflow-hidden rounded-2xl dark:text-zinc-100'>
+                <div className='heo-post-cover w-full flex-none overflow-hidden bg-[var(--heo-color-card-muted)] dark:bg-[var(--heo-color-card-muted-dark)]'>
+                  {headerImage ? (
+                    <LazyImage
+                      loading={index === 0 ? 'eager' : undefined}
+                      fetchPriority='low'
+                      width={480}
+                      height={210}
+                      sizes='(min-width: 1280px) 18vw, (min-width: 640px) 13rem, calc(100vw - 2.5rem)'
+                      className='w-full h-full object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.04]'
+                      alt={title}
+                      src={headerImage}
+                    />
+                  ) : (
+                    <div className='w-full h-full flex items-center justify-center text-zinc-400'>
+                      <i aria-hidden='true' className='fas fa-file-lines text-2xl' />
+                    </div>
+                  )}
+                </div>
+                <div className='group-hover:text-[var(--heo-color-primary)] dark:group-hover:text-[var(--heo-color-accent)] line-clamp-2 overflow-hidden px-3 py-2 text-[15px] font-medium leading-snug tracking-tight transition-colors duration-150'>
                   {title}
                 </div>
-                {/* hover 悬浮的 ‘荐’ 字 */}
-                <div className='opacity-0 group-hover:opacity-100 -translate-x-4 group-hover:translate-x-0 duration-200 transition-all absolute -top-2 -left-2 bg-[var(--heo-color-primary)] dark:bg-[var(--heo-color-accent)] text-[var(--heo-color-primary-text)] rounded-xl overflow-hidden pr-2 pb-2 pl-4 pt-4 text-xs'>
+                {/* hover 悬浮的 ‘荐’ 徽章 */}
+                <div className='opacity-0 group-hover:opacity-100 -translate-x-2 group-hover:translate-x-0 duration-200 transition-[opacity,transform] absolute top-2 left-2 bg-[var(--heo-color-primary)] dark:bg-[var(--heo-color-accent)] text-white dark:text-zinc-950 rounded-full px-2 py-0.5 text-[11px] font-bold shadow-sm'>
                   {locale.COMMON.RECOMMEND_BADGES}
                 </div>
               </div>
@@ -358,15 +328,11 @@ function TopGroup(props) {
           )
         })}
       </div>
-      {/* 一个大的跳转文章卡片 */}
       <TodayCard cRef={todayCardRef} siteInfo={siteInfo} />
     </div>
   )
 }
 
-/**
- * 获取推荐置顶文章
- */
 function getTopPosts({ latestPosts, allNavPages }) {
   const latest = Array.isArray(latestPosts)
     ? latestPosts.filter(isLinkablePost)
@@ -376,15 +342,12 @@ function getTopPosts({ latestPosts, allNavPages }) {
     : []
   const recommendTag = siteConfig('HEO_HERO_RECOMMEND_POST_TAG', '', CONFIG)
 
-  // 默认展示最近更新
   if (!recommendTag) {
     return latest.slice(0, 6)
   }
 
-  // 显示包含‘推荐’标签的文章
   let sortPosts = []
 
-  // 排序方式
   if (
     siteConfig('HEO_HERO_RECOMMEND_POST_SORT_BY_UPDATE_TIME', false, CONFIG)
   ) {
@@ -402,7 +365,6 @@ function getTopPosts({ latestPosts, allNavPages }) {
     if (topPosts.length === 6) {
       break
     }
-    // 查找标签
     if (Array.isArray(post?.tags) && post.tags.includes(recommendTag)) {
       topPosts.push(post)
     }
@@ -410,27 +372,18 @@ function getTopPosts({ latestPosts, allNavPages }) {
   return topPosts
 }
 
-/**
- * 英雄区右侧，今日卡牌
- * @returns
- */
 function TodayCard({ cRef, siteInfo }) {
   const router = useRouter()
   const showDesktopImages = useDesktopImages()
   const link = siteConfig('HEO_HERO_TITLE_LINK', null, CONFIG)
   const { locale } = useGlobal()
-  // 获取遮罩控制配置
   const coverEnable = siteConfig(
     'HEO_HERO_RECOMMEND_COVER_ENABLE',
     true,
     CONFIG
   )
-  // 卡牌是否盖住下层，如果配置为false则默认不盖住
   const [isCoverUp, setIsCoverUp] = useState(coverEnable)
 
-  /**
-   * 外部可以调用此方法
-   */
   useImperativeHandle(cRef, () => {
     return {
       coverUp: () => {
@@ -441,26 +394,17 @@ function TodayCard({ cRef, siteInfo }) {
     }
   })
 
-  /**
-   * 查看更多
-   * @param {*} e
-   */
   function handleClickShowMore(e) {
     e.stopPropagation()
     setIsCoverUp(false)
   }
 
-  /**
-   * 点击卡片跳转的链接
-   * @param {*} e
-   */
   function handleCardClick() {
     if (link) {
       router.push(withHeoSubPath(link))
     }
   }
 
-  // 如果配置为不显示遮罩，则不渲染TodayCard
   if (!coverEnable || !showDesktopImages) {
     return null
   }
@@ -469,15 +413,15 @@ function TodayCard({ cRef, siteInfo }) {
     <div
       id='today-card'
       className={`${
-        isCoverUp ? ' ' : 'pointer-events-none'
-      } overflow-hidden absolute hidden xl:flex flex-1 flex-col h-full top-0 w-full`}>
+        isCoverUp ? '' : 'pointer-events-none'
+      } overflow-hidden absolute hidden xl:flex flex-1 flex-col h-full top-0 w-full rounded-2xl`}>
       <div
         id='card-body'
         className={`${
           isCoverUp
             ? `opacity-100 ${link ? 'cursor-pointer' : 'cursor-default'}`
-            : 'opacity-0 transform scale-110 pointer-events-none'
-        } shadow transition-all duration-200 today-card h-full bg-black rounded-xl relative overflow-hidden flex items-end`}>
+            : 'opacity-0 transform scale-105 pointer-events-none'
+        } shadow-[var(--geist-shadow-card)] border border-white/10 transition-[opacity,transform] duration-200 today-card h-full bg-zinc-950 rounded-2xl relative overflow-hidden flex items-end`}>
         {link && (
           <button
             type='button'
@@ -488,28 +432,23 @@ function TodayCard({ cRef, siteInfo }) {
           </button>
         )}
 
-        {/* 卡片文字信息 */}
         <div
           id='today-card-info'
-          className='z-30 pointer-events-none flex justify-between w-full relative text-white p-10 items-end bg-gradient-to-t from-black/70 to-transparent pb-12 pt-24'>
-          <div className='flex flex-col drop-shadow-md'>
-            <div className='text-xs font-light'>
+          className='z-30 pointer-events-none flex justify-between w-full relative text-white p-8 items-end bg-gradient-to-t from-black/80 via-black/35 to-transparent pb-9 pt-24'>
+          <div className='flex flex-col'>
+            <div className='text-xs font-medium uppercase tracking-wider text-white/75 mb-1'>
               {siteConfig('HEO_HERO_TITLE_4', null, CONFIG)}
             </div>
-            <div className='text-3xl font-bold'>
+            <div className='text-3xl font-medium tracking-tight'>
               {siteConfig('HEO_HERO_TITLE_5', null, CONFIG)}
             </div>
           </div>
-          {/* 查看更多的按钮 */}
           <button
             type='button'
             onClick={handleClickShowMore}
-            className={`${isCoverUp ? '' : 'hidden pointer-events-none'} pointer-events-auto z-10 group flex items-center px-3 h-10 justify-center rounded-3xl
-            glassmorphism transition-colors duration-100 `}>
+            className={`${isCoverUp ? '' : 'hidden pointer-events-none'} pointer-events-auto z-10 group flex items-center px-3.5 h-10 justify-center rounded-full border border-white/20 bg-white/15 backdrop-blur-md hover:bg-white/25 transition-colors duration-150 text-sm font-medium`}>
             <PlusSmall
-              className={
-                'group-hover:rotate-180 duration-500 transition-all w-6 h-6 mr-2 bg-white rounded-full stroke-black'
-              }
+              className='group-hover:rotate-180 duration-300 transition-transform w-5 h-5 mr-1.5 bg-white rounded-full stroke-black'
             />
             <span id='more' className='select-none'>
               {locale.COMMON.RECOMMEND_POSTS}
@@ -517,7 +456,6 @@ function TodayCard({ cRef, siteInfo }) {
           </button>
         </div>
 
-        {/* 封面图 */}
         <LazyImage
           priority
           loading='eager'
@@ -528,8 +466,8 @@ function TodayCard({ cRef, siteInfo }) {
           id='today-card-cover'
           alt='Today Card Cover'
           className={`${
-            isCoverUp ? '' : ' pointer-events-none'
-          } duration-1000 object-cover cursor-pointer today-card-cover absolute w-full h-full top-0`}
+            isCoverUp ? '' : 'pointer-events-none'
+          } object-cover cursor-pointer today-card-cover absolute w-full h-full top-0`}
         />
       </div>
     </div>

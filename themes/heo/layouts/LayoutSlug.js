@@ -1,11 +1,10 @@
 import { siteConfig } from '@/lib/config'
-import { blockMapHasCode } from '@/lib/db/notion/cleanBlockMapForClient'
 import { useGlobal } from '@/lib/global'
 import { isBrowser } from '@/lib/utils'
 import usePreserveReadingPositionOnResize from '@/hooks/usePreserveReadingPositionOnResize'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/router'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import CONFIG from '../config'
 import { isHeoCommentServiceConfigured } from '../utils/commentEnabled'
 import { withHeoSubPath } from '../utils/path'
@@ -97,13 +96,6 @@ const LayoutSlug = props => {
       )
   }, [])
 
-  const hasCode = useMemo(() => {
-    if (post?.articleMeta) {
-      return Boolean(post.articleMeta.hasCode || post.articleMeta.hasMermaid)
-    }
-    return blockMapHasCode(post?.blockMap)
-  }, [post])
-
   const commentEnable =
     post?.comment !== 'Hide' && isHeoCommentServiceConfigured()
   const hasWWAds = Boolean(siteConfig('AD_WWADS_ID'))
@@ -158,16 +150,13 @@ const LayoutSlug = props => {
 
   return (
     <>
-      <div
-        className={`article h-full w-full ${fullWidth ? '' : 'xl:max-w-5xl'} ${hasCode ? 'xl:w-[73.15vw]' : ''}  bg-[var(--heo-color-card)] dark:bg-[var(--heo-color-bg-dark)] dark:border-gray-600 lg:hover:shadow lg:border rounded-2xl lg:px-2 lg:py-4 `}>
+      <div className='article h-full w-full min-w-0 heo-surface rounded-2xl lg:px-4 lg:py-6'>
         {lock && <PostLock validPassword={validPassword} />}
 
         {!lock && post && (
           <div className='mx-auto md:w-full md:px-5'>
             <article id='article-wrapper'>
-              <section
-                className='wow fadeInUp p-5 justify-center mx-auto'
-                data-wow-delay='.2s'>
+              <section className='p-5 sm:p-6 justify-center mx-auto'>
                 <ArticleExpirationNotice post={post} />
                 {post.aiSummary && <AISummary aiSummary={post.aiSummary} />}
                 {hasWWAds && <WWAds orientation='horizontal' className='w-full' />}

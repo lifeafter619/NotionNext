@@ -51,18 +51,11 @@ export default function FloatTocButton(props) {
   const [touchStartHeight, setTouchStartHeight] = useState(null)
   const [touchStartButton, setTouchStartButton] = useState({ x: 0, y: 0 })
 
-  // 桌面端拖拽状态
-  const [desktopPos, setDesktopPos] = useState({ x: 20, y: 300 })
+  // 桌面端拖拽状态：默认优雅停靠在右下角，不再悬空挡在屏幕正右方
+  const [desktopPos, setDesktopPos] = useState({ x: 24, y: 24 })
   const [isDraggingDesktop, setIsDraggingDesktop] = useState(false)
   const [isDesktopTocMode, setIsDesktopTocMode] = useState(false)
   const [viewportReady, setViewportReady] = useState(false)
-
-  useEffect(() => {
-    setDesktopPos(prev => ({
-      ...prev,
-      y: Math.max(MOBILE_ACTION_SCREEN_MARGIN, window.innerHeight / 2 - 100)
-    }))
-  }, [])
 
   useEffect(() => {
     const syncViewport = () => {
@@ -648,18 +641,17 @@ export default function FloatTocButton(props) {
         </div>
       )}
 
-      {/* 桌面端：滚动超过右侧边栏目录后显示悬浮目录框 */}
+      {/* 桌面端：滚动超过右侧边栏目录后，在右下角显示紧凑悬浮目录与快捷胶囊 */}
       {showDesktopFloatingToc && (
         <div
           id='float-toc-button'
           className='fixed z-50'
           style={{ right: `${desktopPos.x}px`, bottom: `${desktopPos.y}px` }}>
           <div
-            className='w-72 flex flex-col gap-3 select-none'
+            className={`${tocVisible ? 'w-72' : 'w-64'} flex flex-col gap-2 select-none transition-[width] duration-200`}
             onMouseDown={handleDesktopMouseDown}>
             {/* 悬浮目录框 */}
-            <div
-              className={`text-sm block p-4 bg-white dark:bg-[#1e1e1e] rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 hover:shadow-xl transition-shadow duration-200 ${tocVisible ? '' : 'h-28'}`}>
+            <div className='text-sm block p-3.5 bg-white/90 dark:bg-[#1f1f26]/90 backdrop-blur-md rounded-2xl shadow-[var(--geist-shadow-float)] border border-black/10 dark:border-white/15 transition-shadow duration-200'>
               <button
                 type='button'
                 onClick={toggleToc}
@@ -667,36 +659,31 @@ export default function FloatTocButton(props) {
                 aria-controls='desktop-floating-catalog'
                 aria-label={tocVisible ? '关闭目录导航' : '打开目录导航'}
                 className='block w-full cursor-pointer text-left'>
-                <div className='flex items-center justify-between mb-2 text-indigo-600 dark:text-yellow-500 font-bold'>
-                  <div className='flex items-center gap-2'>
+                <div className='flex items-center justify-between text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)] font-medium text-xs'>
+                  <div className='flex items-center gap-1.5'>
                     <i aria-hidden='true' className='fa-list-ol fas' />
                     <span>目录导航</span>
                   </div>
                   <i
                     aria-hidden='true'
-                    className={`fas ${tocVisible ? 'fa-chevron-down' : 'fa-chevron-up'} text-xs`}
+                    className={`fas ${tocVisible ? 'fa-chevron-down' : 'fa-chevron-up'} text-[11px] opacity-75`}
                   />
                 </div>
 
                 {!tocVisible && (
-                  <>
-                    <div className='h-12 flex items-center justify-center font-bold truncate px-4 text-indigo-600 dark:text-yellow-500'>
-                      {(activeSectionId &&
-                        toc.find(t => uuidToId(t.id || '') === activeSectionId)
-                          ?.text) ||
-                        '目录'}
-                    </div>
-                    <div className='text-xs text-gray-400 mt-2 text-center truncate px-2'>
-                      点击展开目录
-                    </div>
-                  </>
+                  <div className='mt-1.5 text-sm font-medium truncate text-zinc-800 dark:text-zinc-100'>
+                    {(activeSectionId &&
+                      toc.find(t => uuidToId(t.id || '') === activeSectionId)
+                        ?.text) ||
+                      '目录'}
+                  </div>
                 )}
               </button>
 
               {tocVisible && (
                 <div
                   id='desktop-floating-catalog'
-                  className='block dark:text-gray-300 text-gray-600 overflow-y-auto max-h-[50vh]'>
+                  className='mt-2.5 block dark:text-zinc-300 text-zinc-600 overflow-y-auto max-h-[50vh]'>
                   <Catalog
                     toc={toc}
                     onActiveSectionChange={setActiveSectionId}
@@ -707,27 +694,27 @@ export default function FloatTocButton(props) {
               )}
             </div>
 
-            {/* 跳转评论按钮 - 独立卡片 */}
+            {/* 紧凑底栏：返回顶部 + 跳转评论 */}
             {!tocVisible && commentWidgetEnabled && (
-              <JumpToCommentButtonDesktop />
+              <DesktopQuickDock />
             )}
           </div>
         </div>
       )}
 
+      {/* 无目录文章：优雅停靠右下角的紧凑快捷胶囊（返回顶部 + 跳转评论） */}
       {showDesktopCommentOnly && (
         <div
           id='float-comment-button'
-          className='fixed z-50 w-72'
-          style={{ right: `${desktopPos.x}px`, bottom: `${desktopPos.y}px` }}>
-          <JumpToCommentButtonDesktop />
+          className='fixed right-6 bottom-6 z-50'>
+          <DesktopQuickDock compact />
         </div>
       )}
     </>
   )
 }
 
-const JumpToCommentButtonDesktop = () => {
+const DesktopQuickDock = ({ compact = false }) => {
   const [showToast, setShowToast] = useState(false)
   const [savedScrollY, setSavedScrollY] = useState(0)
 
@@ -740,6 +727,11 @@ const JumpToCommentButtonDesktop = () => {
     }
   }
 
+  const handleScrollTop = e => {
+    e.stopPropagation()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   const handleBack = () => {
     cancelHeoCommentSettle()
     window.scrollTo({ top: savedScrollY, behavior: 'smooth' })
@@ -748,19 +740,34 @@ const JumpToCommentButtonDesktop = () => {
 
   return (
     <>
-      <button
-        type='button'
-        aria-label='跳转评论'
-        className='w-full text-sm p-3 text-center cursor-pointer bg-white text-gray-700 dark:bg-gray-800 dark:text-gray-100 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700 hover:shadow-xl hover:text-indigo-600 dark:hover:text-yellow-300 transition-all duration-200 select-none'
-        onClick={handleJump}>
-        <i aria-hidden='true' className='fas fa-comments mr-2' />
-        跳转评论
-      </button>
+      <div
+        className={`${compact ? 'inline-flex' : 'flex w-full'} items-center rounded-full bg-white/90 dark:bg-[#1f1f26]/90 backdrop-blur-md border border-black/10 dark:border-white/15 shadow-[var(--geist-shadow-float)] p-1 text-xs font-medium text-zinc-600 dark:text-zinc-300 select-none`}>
+        <button
+          type='button'
+          aria-label='返回顶部'
+          onClick={handleScrollTop}
+          className={`${compact ? 'px-3' : 'flex-1 justify-center px-2.5'} h-8 inline-flex items-center gap-1.5 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/10 hover:text-zinc-950 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap`}>
+          <i aria-hidden='true' className='fas fa-arrow-up text-[11px]' />
+          <span>顶部</span>
+        </button>
+        <span
+          aria-hidden='true'
+          className='h-3.5 w-px bg-black/10 dark:bg-white/15 mx-0.5'
+        />
+        <button
+          type='button'
+          aria-label='跳转评论'
+          onClick={handleJump}
+          className={`${compact ? 'px-3.5' : 'flex-1 justify-center px-2.5'} h-8 inline-flex items-center gap-1.5 rounded-full hover:bg-black/[0.05] dark:hover:bg-white/10 hover:text-[var(--heo-color-primary)] dark:hover:text-[var(--heo-color-accent)] transition-colors cursor-pointer whitespace-nowrap`}>
+          <i aria-hidden='true' className='fas fa-comments text-[11px]' />
+          <span>跳转评论</span>
+        </button>
+      </div>
 
       {showToast &&
         createPortal(
-          <div className='fixed bottom-20 md:bottom-10 left-0 right-0 mx-auto w-fit max-w-md z-[99] animate-fade-in'>
-            <div className='bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 px-5 py-4 flex items-center justify-between gap-3 min-w-[300px]'>
+          <div className='fixed bottom-20 md:bottom-8 left-0 right-0 mx-auto w-fit max-w-md z-[99] animate-fade-in px-4'>
+            <div className='bg-white/95 dark:bg-[#1f1f26]/95 backdrop-blur-md rounded-2xl shadow-[var(--geist-shadow-float)] border border-black/10 dark:border-white/15 px-4 py-3 flex items-center justify-between gap-3 min-w-[280px]'>
               <div className='flex items-center gap-2 flex-1 min-w-0'>
                 <svg
                   className='w-5 h-5 text-blue-500 shrink-0 self-start mt-0.5'

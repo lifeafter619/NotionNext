@@ -23,6 +23,11 @@ import {
   collectContentImageMeta,
   resolveNotionImageDimensions
 } from '@/lib/notionImageMeta'
+import {
+  prepareArticleFileLinks,
+  triggerNotionFileDownload,
+  warmNotionFileProxy
+} from '@/lib/utils/fileDownload'
 import dynamic from 'next/dynamic'
 import Head from 'next/head'
 import {
@@ -49,7 +54,6 @@ export { collectContentImageMeta, resolveNotionImageDimensions }
 
 const NotionImageMetaContext = createContext(null)
 const LONG_ARTICLE_BLOCK_THRESHOLD = 300
-const FILE_PROXY_PROBE_TIMEOUT_MS = 3500
 
 // Cache captured SSR article HTML across client-side back/forward navigations
 // when __NEXT_DATA__ stripped post.articleHtml to eliminate wire duplication.
@@ -125,21 +129,8 @@ async function copyTextToClipboard(text) {
   textarea.remove()
 }
 
-async function probeStaticFileLink(proxyHref, fallbackHref) {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), FILE_PROXY_PROBE_TIMEOUT_MS)
-  try {
-    const response = await fetch(proxyHref, {
-      method: 'HEAD',
-      signal: controller.signal
-    })
-    if (!response.ok) throw new Error(`Proxy responded with ${response.status}`)
-    window.location.assign(proxyHref)
-  } catch {
-    window.location.assign(fallbackHref)
-  } finally {
-    clearTimeout(timeout)
-  }
+async function probeStaticFileLink(proxyHref, fallbackHref, element) {
+  await triggerNotionFileDownload({ proxyHref, fallbackHref, element })
 }
 
 /**
@@ -231,7 +222,7 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
         return
       }
 
-      // 2. 静态文件代理点击探测回退
+      // 2. 静态文件代理点击探测回退（若进入文章时已预热就绪，直接放行原生 0ms 下载）
       const fileLink = target?.closest?.('a.notion-file-link[data-notion-file-fallback]')
       if (
         fileLink &&
@@ -243,11 +234,16 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
         !e.shiftKey &&
         !e.altKey
       ) {
-        const proxyHref = fileLink.getAttribute('href')
+        if (fileLink.getAttribute('data-notion-file-ready')) {
+          return
+        }
+        const proxyHref =
+          fileLink.getAttribute('data-notion-file-proxy') ||
+          fileLink.getAttribute('href')
         const fallbackHref = fileLink.getAttribute('data-notion-file-fallback')
         if (proxyHref && fallbackHref) {
           e.preventDefault()
-          void probeStaticFileLink(proxyHref, fallbackHref)
+          void probeStaticFileLink(proxyHref, fallbackHref, fileLink)
           return
         }
       }
@@ -334,6 +330,33 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
       article.removeEventListener('error', handleArticleMediaError, true)
     }
   }, [contentId, post])
+
+  // 进入文章后在空闲时段预先把站内附件直链准备好，访客点击即可 0ms 下载
+  useEffect(() => {
+    if (!isBrowser || !isStaticMode) return undefined
+    const root = document.getElementById(contentId)
+    if (!root) return undefined
+
+    let cancelPrepare = () => {}
+    let idleId = null
+    let timerId = null
+
+    const run = () => {
+      cancelPrepare = prepareArticleFileLinks(root)
+    }
+
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(run, { timeout: 800 })
+    } else {
+      timerId = window.setTimeout(run, 150)
+    }
+
+    return () => {
+      if (idleId !== null) window.cancelIdleCallback?.(idleId)
+      if (timerId !== null) window.clearTimeout(timerId)
+      cancelPrepare()
+    }
+  }, [contentId, isStaticMode, post?.id])
 
   // 静态模式下 alt 已在服务端生成，跳过客户端 DOM 扫描
   useEffect(() => {
@@ -498,6 +521,18 @@ const NotionPage = ({ post, className, contentId = 'notion-article' }) => {
       <div
         id={contentId}
         className={articleClassName}
+        onPointerOver={e => {
+          if (!isStaticMode) return
+          const fileLink = e.target?.closest?.(
+            'a.notion-file-link[data-notion-file-fallback]'
+          )
+          if (!fileLink || fileLink.getAttribute('data-notion-file-ready')) return
+          const proxyHref =
+            fileLink.getAttribute('data-notion-file-proxy') ||
+            fileLink.getAttribute('href')
+          const fallbackHref = fileLink.getAttribute('data-notion-file-fallback')
+          if (proxyHref) void warmNotionFileProxy(proxyHref, fallbackHref)
+        }}
         onClick={handleArticleClick}>
         {(isStaticMode || hasInteractiveBlocks) && <NotionPageStyles />}
         {hasEquation && <NotionKatexStyles />}

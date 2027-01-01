@@ -69,7 +69,7 @@ const ArchiveTimeline = ({ archivePosts }) => {
         <div key={yearGroup.year} className='wow fadeInUp'>
           {/* 年份头部 */}
           <div className='flex items-center gap-3 mt-6 mb-3 first:mt-0'>
-            <span className='text-3xl font-extrabold leading-none text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)]'>
+            <span className='text-2xl font-medium leading-none text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)]'>
               {yearGroup.year}
             </span>
             <span className='px-2 py-0.5 rounded-full bg-[#f1f3f8] dark:bg-gray-800 text-xs text-gray-600 dark:text-gray-400'>
@@ -100,7 +100,7 @@ const ArchiveTimeline = ({ archivePosts }) => {
                       {/* 标题 */}
                       <SmartLink
                         href={postHref}
-                        className='flex-1 min-w-0 truncate md:line-clamp-2 md:whitespace-normal font-bold text-black dark:text-gray-100 group-hover:text-[var(--heo-color-primary)] dark:group-hover:text-[var(--heo-color-accent)] transition-colors'>
+                        className='flex-1 min-w-0 truncate md:line-clamp-2 md:whitespace-normal font-medium text-zinc-900 dark:text-zinc-100 group-hover:text-[var(--heo-color-primary)] dark:group-hover:text-[var(--heo-color-accent)] transition-colors'>
                         {title}
                       </SmartLink>
                       {/* 分类 chip（移动端隐藏） */}

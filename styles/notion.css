@@ -1,5 +1,5 @@
 :root {
-  --fg-color: rgb(0, 0, 0) !important;
+  --fg-color: rgb(17, 24, 39);
   --fg-color-0: rgba(55, 53, 47, 0.09);
   --fg-color-1: rgba(55, 53, 47, 0.16);
   --fg-color-2: rgba(55, 53, 47, 0.4);
@@ -71,7 +71,22 @@
 }
 
 /* NotionNext toggles dark mode on the document root with `.dark`. */
+html.dark,
 .dark {
+  --fg-color: rgba(244, 244, 245, 0.92);
+  --fg-color-0: rgba(255, 255, 255, 0.09);
+  --fg-color-1: rgba(255, 255, 255, 0.16);
+  --fg-color-2: rgba(255, 255, 255, 0.42);
+  --fg-color-3: rgba(255, 255, 255, 0.65);
+  --fg-color-4: #ffffff;
+  --fg-color-5: rgba(255, 255, 255, 0.04);
+  --fg-color-6: rgba(255, 255, 255, 0.86);
+  --fg-color-icon: rgba(244, 244, 245, 0.92);
+  --bg-color: #18171d;
+  --bg-color-0: rgba(255, 255, 255, 0.08);
+  --bg-color-1: rgba(255, 255, 255, 0.05);
+  --bg-color-2: rgba(255, 255, 255, 0.12);
+
   --notion-red: rgb(255, 115, 105);
   --notion-pink: rgb(226, 85, 161);
   --notion-blue: rgb(82, 156, 202);
@@ -109,8 +124,8 @@
 }
 
 .notion {
-  font-size: 18px;
-  line-height: 1.5;
+  font-size: 19px;
+  line-height: 1.72;
   color: var(--fg-color);
   caret-color: var(--fg-color);
   font-family: inherit !important;
@@ -160,6 +175,36 @@
     [tabindex]
   ):focus-visible {
   outline-color: #fbbf24;
+}
+
+.dark .notion {
+  color: var(--fg-color);
+}
+
+.dark .notion-asset-caption {
+  color: rgba(212, 212, 216, 0.85);
+}
+
+.dark .notion-bookmark .notion-bookmark-title,
+.dark .notion-bookmark .notion-bookmark-link div {
+  color: rgba(244, 244, 245, 0.92);
+}
+
+.dark .notion-bookmark .notion-bookmark-description {
+  color: rgba(161, 161, 170, 0.92);
+}
+
+.dark .notion-h:hover .notion-hash-link,
+.dark .notion-page-icon-inline {
+  fill: rgba(244, 244, 245, 0.88);
+}
+
+.notion-h {
+  font-weight: 500;
+}
+
+.notion-h1 {
+  font-weight: 600;
 }
 
 .notion-page-content {
@@ -2653,26 +2698,77 @@ html.dark .notion-property-multi_select-item {
   background: rgba(255, 255, 255, 0.05);
 }
 
-/* 待办事项 - 现代化 */
+/* 待办事项 - 现代化只读勾选框 */
 .notion-to-do-item {
-  padding: 6px 8px;
+  align-items: flex-start;
+  padding: 5px 8px;
   border-radius: var(--notion-rounded-radius-sm);
-  transition: background 0.2s ease;
+  transition: background 0.16s ease;
 }
 
 .notion-to-do-item:hover {
-  background: rgba(0, 0, 0, 0.03);
+  background: rgba(0, 0, 0, 0.025);
 }
 
 .dark .notion-to-do-item:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .notion-to-do-item .notion-property-checkbox {
-  margin-right: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   width: 18px;
   height: 18px;
-  border-radius: 4px;
+  margin-top: 0.28em;
+  margin-right: 10px;
+  pointer-events: none;
+  user-select: none;
+  cursor: default;
+}
+
+.notion-property-checkbox-unchecked {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(24, 24, 27, 0.32);
+  background: transparent;
+  box-sizing: border-box;
+}
+
+.dark .notion-property-checkbox-unchecked {
+  border-color: rgba(244, 244, 245, 0.38);
+}
+
+.notion-property-checkbox-checked {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid #2563eb;
+  background: #2563eb;
+  box-sizing: border-box;
+}
+
+.dark .notion-property-checkbox-checked {
+  border-color: #3b82f6;
+  background: #3b82f6;
+}
+
+.notion-property-checkbox-checked svg {
+  width: 11px;
+  height: 11px;
+  fill: #ffffff;
+  color: #ffffff;
+  display: block;
+}
+
+.notion-to-do-checked {
+  text-decoration: line-through;
+  opacity: 0.56;
 }
 
 /* 分割线 - 现代化 */
@@ -2849,15 +2945,143 @@ html.dark .notion-property-multi_select-item {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
 }
 
-/* 文件块 - 现代化 */
+/* 文件块 - Vercel 风格直链下载卡（明确可点击区域与右侧下载按钮） */
+.notion-file {
+  margin: 0.75rem 0;
+}
+
 .notion-file-link {
-  border-radius: var(--notion-rounded-radius-sm);
-  padding: 8px 12px;
-  transition: background 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  border-radius: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -6px rgba(15, 23, 42, 0.08);
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease, opacity 150ms ease;
+  cursor: pointer;
+  text-decoration: none;
 }
 
 .notion-file-link:hover {
-  background: var(--bg-color-1);
+  border-color: rgba(79, 101, 240, 0.45);
+  background: #fafbff;
+  box-shadow: 0 4px 14px -4px rgba(79, 101, 240, 0.16);
+}
+
+.notion-file-link[aria-busy='true'] {
+  opacity: 0.68;
+  cursor: progress;
+}
+
+.notion-file-icon {
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 8px;
+  margin-right: 0;
+  border-radius: 10px;
+  background: rgba(79, 101, 240, 0.08);
+  fill: #4f65f0;
+  color: #4f65f0;
+  flex-shrink: 0;
+}
+
+.notion-file-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.notion-file-title {
+  width: 100%;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.notion-file-size {
+  margin-left: 0;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  color: #6b7280;
+  font-variant-numeric: tabular-nums;
+}
+
+.notion-file-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1;
+  color: #4f65f0;
+  background: rgba(79, 101, 240, 0.08);
+  border: 1px solid rgba(79, 101, 240, 0.18);
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.notion-file-link:hover .notion-file-action {
+  background: #4f65f0;
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.notion-file-action-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.dark .notion-file-link {
+  border-color: rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 18px -10px rgba(0, 0, 0, 0.6);
+}
+
+.dark .notion-file-link:hover {
+  border-color: rgba(234, 179, 8, 0.5);
+  background: rgba(234, 179, 8, 0.06);
+}
+
+.dark .notion-file-icon {
+  background: rgba(234, 179, 8, 0.14);
+  fill: #eab308;
+  color: #eab308;
+}
+
+.dark .notion-file-title {
+  color: #f4f4f5;
+}
+
+.dark .notion-file-size {
+  color: #a1a1aa;
+}
+
+.dark .notion-file-action {
+  color: #facc15;
+  background: rgba(234, 179, 8, 0.12);
+  border-color: rgba(234, 179, 8, 0.25);
+}
+
+.dark .notion-file-link:hover .notion-file-action {
+  background: #ca8a04;
+  color: #18181b;
+  border-color: transparent;
 }
 
 /* PDF 预览 - 现代化 */

@@ -30,10 +30,10 @@ const LayoutArchive = props => {
         subtitle={`共 ${postTotal} 篇文章 · ${categoryTotal} 个分类 · ${tagTotal} 个标签`}
       />
 
-      <div className='p-5 rounded-xl border dark:border-gray-600 bg-[var(--heo-color-card)] dark:bg-[var(--heo-color-card-dark)]'>
+      <div className='heo-surface p-5 rounded-2xl'>
         <CategoryBar {...props} border={false} />
 
-        <div className='px-3'>
+        <div className='px-2 sm:px-3'>
           <ArchiveTimeline archivePosts={safeArchivePosts} />
         </div>
       </div>

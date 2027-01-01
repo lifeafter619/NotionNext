@@ -48,66 +48,72 @@ export default function LatestPostsGroupMini({ latestPosts, siteInfo }) {
 
   return posts.length > 0 ? (
     <>
-      <div className=' mb-2 px-1 flex flex-nowrap justify-between'>
-        <div>
-          <i className='mr-2 fas fas fa-history' />
+      <div className='mb-3 pb-2 border-b border-black/[0.06] dark:border-white/[0.08] flex flex-nowrap justify-between items-center'>
+        <div className='text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100'>
+          <i aria-hidden='true' className='mr-2 fas fa-history text-xs text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)]' />
           {locale.COMMON.LATEST_POSTS}
         </div>
       </div>
-      {posts.map((post, index) => {
-        const href = getPostHref(post, SUB_PATH)
-        const selected =
-          href !== '#' &&
-          !/^https?:\/\//i.test(href) &&
-          currentPath.split(/[?#]/)[0] === href
-        const headerImage =
-          post?.pageCoverThumbnail || post?.pageCover || siteInfo?.pageCover
-        const title = getPostTitle(post)
-        const lastEditedDay =
-          typeof post?.lastEditedDay === 'string' ||
-          typeof post?.lastEditedDay === 'number'
-            ? String(post.lastEditedDay)
-            : ''
+      <div className='space-y-2.5'>
+        {posts.map((post, index) => {
+          const href = getPostHref(post, SUB_PATH)
+          const selected =
+            href !== '#' &&
+            !/^https?:\/\//i.test(href) &&
+            currentPath.split(/[?#]/)[0] === href
+          const headerImage =
+            post?.pageCoverThumbnail || post?.pageCover || siteInfo?.pageCover
+          const title = getPostTitle(post)
+          const lastEditedDay =
+            typeof post?.lastEditedDay === 'string' ||
+            typeof post?.lastEditedDay === 'number'
+              ? String(post.lastEditedDay)
+              : ''
 
-        return (
-          <SmartLink
-            key={getLatestPostKey(post, index)}
-            title={title}
-            href={href}
-            passHref
-            className={'my-3 flex items-center'}>
-            <div className='heo-post-cover w-24 flex-shrink-0 overflow-hidden relative pointer-events-none rounded-lg'>
-              {headerImage ? (
-                <LazyImage
-                  src={headerImage}
-                  alt={title}
-                  width={192}
-                  height={84}
-                  sizes='96px'
-                  className='object-cover object-center w-full h-full'
-                />
-              ) : (
-                <div className='w-full h-full rounded-lg bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-400'>
-                  <i className='fas fa-file-lines' />
-                </div>
-              )}
-            </div>
-            <div
-              className={
-                (selected ? ' text-[var(--heo-color-primary)] ' : 'dark:text-gray-200') +
-                ' text-sm overflow-x-hidden hover:text-[var(--heo-color-primary)] px-2 duration-200 w-full rounded ' +
-                ' dark:hover:text-[var(--heo-color-accent)] cursor-pointer items-center flex'
-              }>
-              <div>
-                <div className='line-clamp-2 menu-link'>{title}</div>
-                {lastEditedDay && (
-                  <div className='text-gray-400'>{lastEditedDay}</div>
+          return (
+            <SmartLink
+              key={getLatestPostKey(post, index)}
+              title={title}
+              href={href}
+              passHref
+              className='group flex items-center gap-2.5 rounded-xl p-1 -mx-1 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors'>
+              <div className='heo-post-cover w-24 flex-shrink-0 overflow-hidden relative pointer-events-none rounded-lg ring-1 ring-black/[0.06] dark:ring-white/[0.08] bg-[var(--heo-color-card-muted)] dark:bg-[var(--heo-color-card-muted-dark)]'>
+                {headerImage ? (
+                  <LazyImage
+                    src={headerImage}
+                    alt={title}
+                    width={192}
+                    height={84}
+                    sizes='96px'
+                    className='object-cover object-center w-full h-full transition-transform duration-300 group-hover:scale-105'
+                  />
+                ) : (
+                  <div className='w-full h-full rounded-lg flex items-center justify-center text-zinc-400'>
+                    <i aria-hidden='true' className='fas fa-file-lines' />
+                  </div>
                 )}
               </div>
-            </div>
-          </SmartLink>
-        )
-      })}
+              <div
+                className={`${
+                  selected
+                    ? 'text-[var(--heo-color-primary)] dark:text-[var(--heo-color-accent)]'
+                    : 'text-zinc-800 dark:text-zinc-200'
+                } text-sm overflow-x-hidden group-hover:text-[var(--heo-color-primary)] dark:group-hover:text-[var(--heo-color-accent)] duration-150 w-full cursor-pointer items-center flex transition-colors`}>
+                <div className='min-w-0'>
+                  <div className='line-clamp-2 font-medium leading-snug menu-link'>
+                    {title}
+                  </div>
+                  {lastEditedDay && (
+                    <div className='text-xs text-zinc-400 dark:text-zinc-500 mt-0.5 tabular-nums'>
+                      {lastEditedDay}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </SmartLink>
+          )
+        })}
+      </div>
     </>
   ) : null
 }

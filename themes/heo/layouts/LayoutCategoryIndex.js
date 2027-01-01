@@ -60,7 +60,7 @@ const LayoutCategoryIndex = props => {
           return (
             <div
               key={category.name}
-              className='wow fadeInUp bg-white dark:bg-[#1e1e1e] rounded-2xl p-6 border dark:border-gray-600 hover:border-[var(--heo-color-border)] dark:hover:border-[var(--heo-color-border-dark)] transition-colors duration-300'>
+              className='heo-surface rounded-2xl p-5 sm:p-6'>
               <div className='flex items-center justify-between mb-6 gap-3'>
                 <div className='flex items-center gap-3 min-w-0'>
                   <h2 className='text-xl font-extrabold dark:text-white truncate'>
@@ -102,7 +102,7 @@ const CategoryCard = ({ category, cover, prioritize }) => {
   return (
     <SmartLink
       href={`/category/${encodeURIComponent(category.name)}`}
-      className='wow fadeInUp group relative block heo-post-cover rounded-xl overflow-hidden border dark:border-gray-600 bg-[#f1f3f8] dark:bg-gray-800 hover:border-[var(--heo-color-border)] dark:hover:border-[var(--heo-color-border-dark)] hover:shadow-lg transition-all duration-300'>
+      className='heo-surface heo-surface-interactive group relative block heo-post-cover rounded-2xl overflow-hidden'>
       {cover ? (
         <>
           <LazyImage

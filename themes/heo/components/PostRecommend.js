@@ -55,7 +55,7 @@ export default function PostRecommend({ recommendPosts, siteInfo }) {
 
       {/* 文章列表 */}
 
-      <div className='grid grid-cols-2 md:grid-cols-3 gap-4'>
+      <div className='grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4'>
         {posts.map((post, index) => {
           const headerImage = post?.pageCoverThumbnail
             ? post?.pageCoverThumbnail
@@ -69,10 +69,10 @@ export default function PostRecommend({ recommendPosts, siteInfo }) {
               title={title}
               href={href}
               passHref
-              className='heo-post-cover flex cursor-pointer overflow-hidden rounded-2xl'>
-              <div className='h-full w-full relative group bg-gray-200 dark:bg-gray-800'>
-                <div className='flex items-center justify-center w-full h-full duration-300 '>
-                  <div className='z-10 text-lg px-4 font-bold text-gray-800 dark:text-white text-center [text-shadow:0_1px_3px_rgba(255,255,255,0.8)] dark:[text-shadow:0.1em_0.1em_0.2em_black] select-none'>
+              className='heo-post-cover heo-surface heo-surface-interactive flex cursor-pointer overflow-hidden rounded-2xl'>
+              <div className='h-full w-full relative group bg-zinc-200 dark:bg-zinc-900'>
+                <div className='flex items-end w-full h-full p-3.5'>
+                  <div className='z-10 text-sm sm:text-base font-medium text-white line-clamp-2 leading-snug tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)] select-none'>
                     {title}
                   </div>
                 </div>
@@ -83,13 +83,10 @@ export default function PostRecommend({ recommendPosts, siteInfo }) {
                     width={505}
                     height={220}
                     sizes='(min-width: 720px) 33vw, 100vw'
-                    className='absolute top-0 w-full h-full object-cover object-center group-hover:scale-110 group-hover:brightness-50 transform duration-200'
+                    className='absolute inset-0 w-full h-full object-cover object-center group-hover:scale-105 transform transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]'
                   />
                 )}
-                {/* 卡片的阴影遮罩，为了凸显图片上的文字 */}
-                <div className='h-3/4 w-full absolute left-0 bottom-0'>
-                  <div className='h-full w-full absolute opacity-80 group-hover:opacity-100 transition-all duration-1000 bg-gradient-to-b from-transparent to-white dark:to-black'></div>
-                </div>
+                <div className='inset-0 absolute bg-gradient-to-t from-black/80 via-black/30 to-transparent group-hover:from-black/85 transition-opacity duration-300' />
               </div>
             </SmartLink>
           )

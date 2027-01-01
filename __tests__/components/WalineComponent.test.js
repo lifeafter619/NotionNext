@@ -160,6 +160,32 @@ describe('WalineComponent', () => {
     ).toBeInTheDocument()
   })
 
+  it('returns safe reaction0 fallback payload when Waline article API fetch fails', async () => {
+    fetch
+      .mockResolvedValueOnce({ ok: true })
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    let articleResponsePromise
+    init.mockImplementation(() => {
+      articleResponsePromise = window.fetch(
+        'https://comments.example.com/api/article?path=/post/test&type=reaction0'
+      )
+      return {
+        update: jest.fn(),
+        destroy: jest.fn()
+      }
+    })
+
+    render(<WalineComponent />)
+
+    expect(
+      await screen.findByText('评论服务暂时不可用，请稍后再试。')
+    ).toBeInTheDocument()
+    const response = await articleResponsePromise
+    const payload = await response.json()
+    expect(payload.errno).toBe(0)
+    expect(payload.data[0].reaction0).toBe(0)
+  })
+
   it('injects a scoped layout guard for nested Waline replies', async () => {
     fetch.mockResolvedValue({ ok: true })
     init.mockReturnValue({

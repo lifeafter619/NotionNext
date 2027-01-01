@@ -4,6 +4,9 @@ import notionAPI from '@/lib/db/notion/getNotionAPI'
 import { isNotionHostedAssetSource } from '@/lib/notionAssetUrl'
 
 const MAX_REDIRECTS = 3
+const SIGNED_URL_CACHE_TTL_MS = 15 * 60 * 1000
+const SIGNED_URL_CACHE_MAX_ENTRIES = 200
+const signedUrlCache = new Map()
 export const config = {
   api: {
     responseLimit: false
@@ -135,6 +138,16 @@ export default async function handler(req, res) {
 }
 
 async function getFreshSignedUrl(blockId, source) {
+  const useCache = process.env.NODE_ENV !== 'test'
+  const cacheKey = `${blockId}::${source}`
+  if (useCache) {
+    const cached = signedUrlCache.get(cacheKey)
+    if (cached && Date.now() < cached.expiresAt) {
+      return cached.url
+    }
+    if (cached) signedUrlCache.delete(cacheKey)
+  }
+
   const { signedUrls } = await notionAPI.getSignedFileUrls([
     {
       permissionRecord: {
@@ -150,6 +163,17 @@ async function getFreshSignedUrl(blockId, source) {
     const error = new Error('Unable to refresh file URL')
     error.statusCode = 502
     throw error
+  }
+
+  if (useCache) {
+    if (signedUrlCache.size >= SIGNED_URL_CACHE_MAX_ENTRIES) {
+      const oldestKey = signedUrlCache.keys().next().value
+      if (oldestKey) signedUrlCache.delete(oldestKey)
+    }
+    signedUrlCache.set(cacheKey, {
+      url: signedUrl,
+      expiresAt: Date.now() + SIGNED_URL_CACHE_TTL_MS
+    })
   }
 
   return signedUrl
@@ -260,7 +284,7 @@ function inferFilename(source) {
 
   if (source.startsWith('attachment:')) {
     const parts = source.split(':')
-    return parts[parts.length - 1] || ''
+    return parts.slice(2).join(':') || ''
   }
 
   try {

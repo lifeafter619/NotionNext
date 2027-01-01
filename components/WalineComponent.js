@@ -223,15 +223,63 @@ const WalineComponent = props => {
       }
     }
 
-    const createFailedWalineResponse = () => {
-      const body = JSON.stringify({
-        errno: 1,
-        errmsg: 'Failed to fetch'
-      })
+    const createFailedWalineResponse = requestInput => {
+      // handleWalineLoadError 已切换为降级提示并销毁实例，这里按不同接口返回结构完整的良性空包，
+      // 防止 @waline/api / @waline/client 在销毁前继续访问 data[0].reaction0 或抛出
+      // "Get counter failed with 1" 等未捕获异常。
+      let requestUrl = ''
+      try {
+        requestUrl =
+          typeof requestInput === 'string'
+            ? requestInput
+            : requestInput?.url || ''
+      } catch (error) {
+        requestUrl = ''
+      }
+
+      let payload = {
+        errno: 0,
+        errmsg: '',
+        data: []
+      }
+
+      if (requestUrl.includes('/api/article')) {
+        payload = {
+          errno: 0,
+          errmsg: '',
+          data: [
+            {
+              time: 0,
+              reaction0: 0,
+              reaction1: 0,
+              reaction2: 0,
+              reaction3: 0,
+              reaction4: 0,
+              reaction5: 0,
+              reaction6: 0,
+              reaction7: 0,
+              reaction8: 0
+            }
+          ]
+        }
+      } else if (requestUrl.includes('/api/comment')) {
+        payload = {
+          errno: 0,
+          errmsg: '',
+          data: {
+            count: 0,
+            totalPages: 0,
+            pageSize: 10,
+            data: []
+          }
+        }
+      }
+
+      const body = JSON.stringify(payload)
 
       if (typeof Response === 'function') {
         return new Response(body, {
-          status: 503,
+          status: 200,
           headers: {
             'Content-Type': 'application/json'
           }
@@ -239,9 +287,9 @@ const WalineComponent = props => {
       }
 
       return {
-        ok: false,
-        status: 503,
-        json: async () => JSON.parse(body),
+        ok: true,
+        status: 200,
+        json: async () => payload,
         text: async () => body
       }
     }
@@ -288,7 +336,7 @@ const WalineComponent = props => {
               },
               { force: true }
             )
-            return createFailedWalineResponse()
+            return createFailedWalineResponse(args[0])
           }
           throw error
         }
