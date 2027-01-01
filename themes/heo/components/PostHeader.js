@@ -1,3 +1,4 @@
+import BLOG from '@/blog.config'
 import { HashTag } from '@/components/HeroIcons'
 import LazyImage, { adjustImgSize } from '@/components/LazyImage'
 import NotionIcon from '@/components/NotionIcon'
@@ -47,6 +48,10 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
   const headerImage = post?.pageCover ? post.pageCover : siteInfo?.pageCover
   const headerImageOrigin = getResourceOrigin(
     adjustImgSize(headerImage, ARTICLE_COVER_MAX_WIDTH) || headerImage
+  )
+  const documentPreconnectedOrigin = getResourceOrigin(BLOG.NOTION_HOST)
+  const shouldPreconnectHeaderImage = Boolean(
+    headerImageOrigin && headerImageOrigin !== documentPreconnectedOrigin
   )
   const pendingFontSizeRef = useRef(null)
   const fontSizeFrameRef = useRef(null)
@@ -143,13 +148,9 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
 
   return (
     <>
-      {headerImageOrigin && (
+      {shouldPreconnectHeaderImage && (
         <Head>
-          <link
-            rel='preconnect'
-            href={headerImageOrigin}
-            crossOrigin='anonymous'
-          />
+          <link rel='preconnect' href={headerImageOrigin} />
         </Head>
       )}
       <div
@@ -186,8 +187,8 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
             id='post-cover'
             loading='eager'
             fetchPriority='low'
-            width={240}
-            height={135}
+            width={160}
+            height={90}
             sizes={ARTICLE_COVER_SIZES}
             className='w-full h-full object-cover max-h-[50rem] min-w-[50vw] min-h-[20rem]'
             src={headerImage}

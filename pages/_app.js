@@ -1,5 +1,4 @@
 import '@/styles/globals.css'
-import '@/styles/utility-patterns.css'
 
 import { GlobalContextProvider } from '@/lib/global'
 import { ImageViewerProvider } from '@/lib/ImageViewerContext'

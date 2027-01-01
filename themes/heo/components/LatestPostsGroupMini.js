@@ -81,8 +81,8 @@ export default function LatestPostsGroupMini({ latestPosts, siteInfo }) {
                 <LazyImage
                   src={headerImage}
                   alt={title}
-                  width={303}
-                  height={132}
+                  width={192}
+                  height={84}
                   sizes='96px'
                   className='object-cover object-center w-full h-full'
                 />

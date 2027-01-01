@@ -35,8 +35,11 @@ import {
   canRenderStaticNotionHtml,
   chunkNotionArticleHtml,
   compileStaticArticleProps,
+  normalizeHeadingHierarchy,
+  normalizeInvalidListChildren,
   renderNotionArticleHtml
 } from '@/lib/server/renderNotionArticleHtml'
+import NotionLink, { isCrawlableNotionHref } from '@/components/NotionLink'
 import NotionPage from '@/components/NotionPage'
 import { ImageViewerProvider } from '@/lib/ImageViewerContext'
 
@@ -99,6 +102,8 @@ describe('Zero-hydration static Notion HTML engine', () => {
     expect(result.html).toContain('language-python')
     expect(result.html).toContain('token keyword')
     expect(result.html).toContain('class="katex"')
+    expect(result.html).toContain('role="math"')
+    expect(result.html).not.toContain('role="button"')
     expect(result.meta).toEqual({
       blockCount: 4,
       hasCode: true,
@@ -222,5 +227,46 @@ describe('Zero-hydration static Notion HTML engine', () => {
     })
     expect(article.children.length).toBe(82)
     expect(article.querySelector('[data-idx="79"]')?.textContent).toBe('Paragraph 79')
+  })
+
+  it('normalizes skipped heading levels sequentially while preserving Notion classes', () => {
+    const raw =
+      '<article class="notion notion-page"><h3 class="notion-h notion-h2" data-id="a">A</h3><h5 class="notion-h notion-h4" data-id="b">B</h5><h2 class="notion-h notion-h1" data-id="c">C</h2><h5 class="notion-h notion-h4" data-id="d">D</h5></article>'
+    const normalized = normalizeHeadingHierarchy(raw)
+
+    expect(normalized).toContain('<h2 class="notion-h notion-h2" data-id="a">A</h2>')
+    expect(normalized).toContain('<h3 class="notion-h notion-h4" data-id="b">B</h3>')
+    expect(normalized).toContain('<h2 class="notion-h notion-h1" data-id="c">C</h2>')
+    expect(normalized).toContain('<h3 class="notion-h notion-h4" data-id="d">D</h3>')
+  })
+
+  it('repairs nested lists containing non-li children such as code blocks and text', () => {
+    const raw =
+      '<ol class="notion-list"><li>Item 1<ol class="notion-list" style="list-style-type:lower-alpha"><pre class="notion-code"><code>x</code></pre><div class="notion-text">Note</div></ol></li></ol>'
+    const repaired = normalizeInvalidListChildren(raw)
+
+    expect(repaired).toBe(
+      '<ol class="notion-list"><li>Item 1<div class="notion-list-nested"><pre class="notion-code"><code>x</code></pre><div class="notion-text">Note</div></div></li></ol>'
+    )
+  })
+
+  it('renders non-crawlable placeholder URLs as spans instead of anchors', () => {
+    expect(
+      isCrawlableNotionHref(
+        'http://oa.qinghe.test@%3C%E5%AE%9E%E4%BE%8B%E5%9C%B0%E5%9D%80%3E/drop/%3CID%3E'
+      )
+    ).toBe(false)
+    expect(isCrawlableNotionHref('https://619.pp.ua/about')).toBe(true)
+    expect(isCrawlableNotionHref('#section-1')).toBe(true)
+
+    const { container } = render(
+      <NotionLink
+        className='notion-link'
+        href='http://oa.qinghe.test@%3C%E5%AE%9E%E4%BE%8B%E5%9C%B0%E5%9D%80%3E/drop/%3CID%3E'>
+        placeholder
+      </NotionLink>
+    )
+    expect(container.querySelector('a')).toBeNull()
+    expect(container.querySelector('span.notion-link')?.textContent).toBe('placeholder')
   })
 })

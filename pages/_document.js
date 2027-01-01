@@ -95,13 +95,20 @@ const fontAwesomeSubsetPreloads = fontAwesomeSubsetRoot
       file => `${fontAwesomeSubsetRoot}/webfonts/${file}`
     )
   : []
-const resourceOrigins = [
-  getUrlOrigin(BLOG.NOTION_HOST),
-  ...fontUrls.map(getUrlOrigin),
-  getUrlOrigin(BLOG.FONT_AWESOME),
-  getUrlOrigin(BLOG.BLOG_FAVICON)
-].filter(Boolean)
-const preconnectOrigins = [...new Set(resourceOrigins)]
+const corsPreconnectOrigins = [
+  ...new Set(
+    [...fontUrls.map(getUrlOrigin), getUrlOrigin(BLOG.FONT_AWESOME)].filter(
+      Boolean
+    )
+  )
+]
+const imagePreconnectOrigins = [
+  ...new Set(
+    [getUrlOrigin(BLOG.NOTION_HOST), getUrlOrigin(BLOG.BLOG_FAVICON)].filter(
+      origin => origin && !corsPreconnectOrigins.includes(origin)
+    )
+  )
+]
 
 // Strip post.articleHtml from the SSR <script id="__NEXT_DATA__"> payload so
 // initial HTML never sends the rendered article body twice. /_next/data/*.json
@@ -158,9 +165,12 @@ class MyDocument extends Document {
           {/* Keep image requests domain-agnostic and compatible with CDNs that
               enable generic hotlink protection. */}
           <meta name='referrer' content='no-referrer' />
-          {preconnectOrigins.map(origin => (
+          {imagePreconnectOrigins.map(origin => (
+            <link key={`preconnect-${origin}`} rel='preconnect' href={origin} />
+          ))}
+          {corsPreconnectOrigins.map(origin => (
             <link
-              key={`preconnect-${origin}`}
+              key={`preconnect-cors-${origin}`}
               rel='preconnect'
               href={origin}
               crossOrigin='anonymous'

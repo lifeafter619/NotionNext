@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import { uuidToId } from 'notion-utils'
 
 function getHeadingIndentLevel(node) {
-  const tagMatch = node.tagName?.match(/^H([1-6])$/)
-  if (tagMatch) {
-    return Math.max(Number(tagMatch[1]) - 1, 0)
-  }
-
   const className = typeof node.className === 'string' ? node.className : ''
   const classMatch = className.match(/notion-h([1-6])/)
   if (classMatch) {
     return Math.max(Number(classMatch[1]) - 1, 0)
+  }
+
+  const tagMatch = node.tagName?.match(/^H([1-6])$/)
+  if (tagMatch) {
+    return Math.max(Number(tagMatch[1]) - 1, 0)
   }
 
   return 0

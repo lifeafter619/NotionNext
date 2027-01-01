@@ -42,6 +42,19 @@ export function shouldUseInfoCardBlurAvatar(isSlugPage, avatarBlurEnabled) {
   return Boolean(isSlugPage && avatarBlurEnabled)
 }
 
+function resolveInfoCardLinkLabel(url, icon, fallback) {
+  const iconStr = String(icon || '').toLowerCase()
+  const urlStr = String(url || '').toLowerCase()
+  if (iconStr.includes('github') || urlStr.includes('github.com')) return 'GitHub'
+  if (iconStr.includes('envelope') || urlStr.startsWith('mailto:')) return 'Email'
+  if (iconStr.includes('rss') || urlStr.includes('rss') || urlStr.includes('feed')) return 'RSS'
+  if (iconStr.includes('twitter') || iconStr.includes('x-twitter')) return 'X / Twitter'
+  if (iconStr.includes('telegram')) return 'Telegram'
+  if (iconStr.includes('bilibili')) return 'Bilibili'
+  if (iconStr.includes('user') || urlStr.includes('/about')) return '关于我'
+  return fallback
+}
+
 /**
  * 社交信息卡
  * @param {*} props
@@ -54,8 +67,14 @@ export function InfoCard(props) {
   const isSlugPage = router.pathname.indexOf('/[prefix]') === 0
   const url1 = siteConfig('HEO_INFO_CARD_URL1', null, CONFIG)
   const icon1 = siteConfig('HEO_INFO_CARD_ICON1', null, CONFIG)
+  const label1 =
+    siteConfig('HEO_INFO_CARD_LABEL1', null, CONFIG) ||
+    resolveInfoCardLinkLabel(url1, icon1, '个人主页')
   const url2 = siteConfig('HEO_INFO_CARD_URL2', null, CONFIG)
   const icon2 = siteConfig('HEO_INFO_CARD_ICON2', null, CONFIG)
+  const label2 =
+    siteConfig('HEO_INFO_CARD_LABEL2', null, CONFIG) ||
+    resolveInfoCardLinkLabel(url2, icon2, '社交主页')
   const orcidUrl = siteConfig('CONTACT_ORCID')
   const orcidIcon = siteConfig(
     'HEO_INFO_CARD_ICON_ORCID',
@@ -113,15 +132,15 @@ export function InfoCard(props) {
           {/* 社交按钮 */}
           {url1 && (
             <div className='w-10 text-center bg-[var(--heo-color-primary-hover)] p-2 rounded-full  transition-colors duration-200 dark:bg-[var(--heo-color-accent)] dark:hover:bg-black hover:bg-white'>
-              <SmartLink href={url1}>
-                <i className={icon1} />
+              <SmartLink href={url1} title={label1} aria-label={label1}>
+                <i aria-hidden='true' className={icon1} />
               </SmartLink>
             </div>
           )}
           {url2 && (
             <div className='bg-[var(--heo-color-primary-hover)] p-2 rounded-full w-10 items-center flex justify-center transition-colors duration-200 dark:bg-[var(--heo-color-accent)] dark:hover:bg-black hover:bg-white'>
-              <SmartLink href={url2}>
-                <i className={icon2} />
+              <SmartLink href={url2} title={label2} aria-label={label2}>
+                <i aria-hidden='true' className={icon2} />
               </SmartLink>
             </div>
           )}

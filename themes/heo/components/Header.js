@@ -140,7 +140,7 @@ const Header = props => {
         className={`z-20 h-16 top-0 w-full duration-300 transition-all
             ${fixedNav ? 'fixed' : 'relative bg-transparent'} 
             ${textWhite ? 'text-white ' : 'text-black dark:text-white'}  
-            ${navBgWhite ? 'bg-white dark:bg-[#18171d] shadow' : 'bg-transparent'}`}
+            ${navBgWhite ? 'bg-white dark:bg-[#18171d] shadow' : textWhite ? 'bg-[var(--heo-color-primary)] dark:bg-[var(--heo-color-bg-dark)]' : 'bg-transparent'}`}
         style={
           fixedNav
             ? {

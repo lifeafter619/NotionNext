@@ -16,9 +16,13 @@ const PUBLIC_PAGE_CACHE_CONTROL =
 // Vercel 边缘：每次部署自动失效，可安全缓存 24 小时；该头被 Vercel 消费，不会下发
 const VERCEL_CDN_CACHE_CONTROL =
   'public, s-maxage=86400, stale-while-revalidate=604800'
-// Cloudflare 边缘（66619.eu.org 橙云代理）：感知不到 Vercel 的重新部署，
-// HTML 缓存过久会继续引用旧构建的 /_next/static/<buildId>/ 资源，因此只允许 5 分钟
-const CLOUDFLARE_CDN_CACHE_CONTROL = 'public, s-maxage=300'
+// 第三方边缘 CDN（如香港 CDN / RFC 9213 CDN-Cache-Control）与 Cloudflare 边缘：
+// 感知不到 Vercel 的重新部署，HTML 缓存过久会继续引用旧构建的 /_next/static/<buildId>/ 资源，
+// 因此设为 5 分钟强缓存 + 24 小时 stale-while-revalidate，兼顾回源命中率与部署时效。
+const CLOUDFLARE_CDN_CACHE_CONTROL =
+  'public, s-maxage=300, stale-while-revalidate=86400'
+const GENERIC_CDN_CACHE_CONTROL =
+  'public, s-maxage=300, stale-while-revalidate=86400'
 
 const NON_PUBLIC_PAGE_ROOTS = new Set(['api', 'trpc', '_next'])
 
@@ -63,6 +67,7 @@ function withPublicPageCache(req: NextRequest, response: NextResponse) {
       'Cloudflare-CDN-Cache-Control',
       CLOUDFLARE_CDN_CACHE_CONTROL
     )
+    response.headers.set('CDN-Cache-Control', GENERIC_CDN_CACHE_CONTROL)
   }
   return response
 }

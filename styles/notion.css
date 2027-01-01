@@ -2694,12 +2694,19 @@ html.dark .notion-property-multi_select-item {
 /* 链接 - 现代化动画 (更醒目的效果) */
 .notion-link {
   color: #0066cc;
+  opacity: 1;
   word-break: break-word;
   text-decoration: none;
   border-bottom: 2px solid rgba(0, 102, 204, 0.3);
   padding-bottom: 1px;
   font-weight: 500;
   transition: all 0.2s ease;
+}
+
+.notion-list-nested {
+  width: 100%;
+  margin: 0.4em 0;
+  padding-inline-start: 0.5em;
 }
 
 .notion-link:hover {

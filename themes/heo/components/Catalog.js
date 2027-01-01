@@ -90,32 +90,50 @@ const Catalog = ({
       Array.isArray(toc) ? toc.map(tocItem => uuidToId(tocItem?.id || '')) : [],
     [toc]
   )
+  const rafIdRef = useRef(null)
+  const runScrollSpyMeasure = useMemo(
+    () => () => {
+      // 性能优化：如果目录不可见（如在折叠的浮动按钮中），不进行计算
+      if (!forceSpy && tRef.current && tRef.current.offsetParent === null) {
+        return
+      }
+      const currentSectionId =
+        headingTrackerRef.current?.getActiveHeadingId() ?? null
+      // 仅在激活章节真正变化时更新状态与目录滚动，避免长文滚动期间反复触发重渲染和 smooth scroll
+      if (lastActiveSectionRef.current === currentSectionId) {
+        return
+      }
+      lastActiveSectionRef.current = currentSectionId
+      setActiveSection(currentSectionId)
+      if (onActiveSectionChange) {
+        onActiveSectionChange(currentSectionId)
+      }
+      const index = Math.max(tocIds.indexOf(currentSectionId), 0)
+      if (tRef?.current) {
+        // 让当前阅读的目录项居中显示
+        const targetTop = Math.max(
+          0,
+          28 * index - tRef.current.clientHeight / 2 + 14
+        )
+        tRef.current.scrollTo({ top: targetTop, behavior: 'smooth' })
+      }
+    },
+    [forceSpy, onActiveSectionChange, tocIds]
+  )
   const actionSectionScrollSpy = useMemo(
     () =>
       throttle(() => {
-        // 性能优化：如果目录不可见（如在折叠的浮动按钮中），不进行计算
-        if (!forceSpy && tRef.current && tRef.current.offsetParent === null) {
-          return
-        }
-        const currentSectionId =
-          headingTrackerRef.current?.getActiveHeadingId() ?? null
-        // 仅在激活章节真正变化时更新状态与目录滚动，避免长文滚动期间反复触发重渲染和 smooth scroll
-        if (lastActiveSectionRef.current === currentSectionId) {
-          return
-        }
-        lastActiveSectionRef.current = currentSectionId
-        setActiveSection(currentSectionId)
-        if (onActiveSectionChange) {
-          onActiveSectionChange(currentSectionId)
-        }
-        const index = Math.max(tocIds.indexOf(currentSectionId), 0)
-        if (tRef?.current) {
-          // 让当前阅读的目录项居中显示
-          const targetTop = 28 * index - tRef.current.clientHeight / 2 + 14
-          tRef.current.scrollTo({ top: targetTop, behavior: 'smooth' })
+        if (rafIdRef.current !== null) return
+        if (typeof window !== 'undefined' && window.requestAnimationFrame) {
+          rafIdRef.current = window.requestAnimationFrame(() => {
+            rafIdRef.current = null
+            runScrollSpyMeasure()
+          })
+        } else {
+          runScrollSpyMeasure()
         }
       }, 200),
-    [forceSpy, onActiveSectionChange, tocIds]
+    [runScrollSpyMeasure]
   )
 
   useEffect(() => {
@@ -132,15 +150,41 @@ const Catalog = ({
   }, [tocIds])
 
   // 目录变化时重绑监听，避免客户端切换文章后继续使用旧目录闭包。
+  // 首屏位于顶部时直接激活首项，避免在挂载阶段同步触发布局回流（forced reflow）。
   useEffect(() => {
     lastActiveSectionRef.current = undefined
     window.addEventListener('scroll', actionSectionScrollSpy, { passive: true })
-    actionSectionScrollSpy()
+    if (forceSpy) {
+      runScrollSpyMeasure()
+    } else if (
+      typeof window !== 'undefined' &&
+      window.scrollY <= 1 &&
+      tocIds.length > 0
+    ) {
+      const firstId = tocIds[0]
+      lastActiveSectionRef.current = firstId
+      setActiveSection(firstId)
+      if (onActiveSectionChange) {
+        onActiveSectionChange(firstId)
+      }
+    } else {
+      actionSectionScrollSpy()
+    }
     return () => {
       window.removeEventListener('scroll', actionSectionScrollSpy)
       actionSectionScrollSpy.cancel?.()
+      if (rafIdRef.current !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame?.(rafIdRef.current)
+        rafIdRef.current = null
+      }
     }
-  }, [actionSectionScrollSpy])
+  }, [
+    actionSectionScrollSpy,
+    forceSpy,
+    onActiveSectionChange,
+    runScrollSpyMeasure,
+    tocIds
+  ])
 
   // 处理跳转逻辑
   const toastTimerRef = useRef(null)
@@ -217,7 +261,7 @@ const Catalog = ({
                 }}
                 className={`notion-table-of-contents-item duration-300 transform dark:text-gray-200
             notion-table-of-contents-item-indent-level-${tocItem.indentLevel} catalog-item
-            ${activeSection === id ? 'bg-indigo-50 dark:bg-yellow-900/40 text-indigo-600 dark:text-yellow-500 border-l-4 border-indigo-600 dark:border-yellow-500' : 'border-l-4 border-transparent'}
+            ${activeSection === id ? '!opacity-100 bg-indigo-50 dark:bg-yellow-900/40 text-indigo-700 dark:text-yellow-400 border-l-4 border-indigo-700 dark:border-yellow-400' : 'border-l-4 border-transparent'}
             `}>
                 <span
                   style={{

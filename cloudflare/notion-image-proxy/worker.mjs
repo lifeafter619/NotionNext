@@ -14,6 +14,7 @@ const R2_FILE_ROUTE_PREFIX = '/f/'
 // 可通过环境变量 ALLOWED_DOMAINS（逗号分隔）覆盖/扩展；未设置时使用下面的默认值。
 const DEFAULT_ALLOWED_DOMAINS = [
   '619.pp.ua',
+  '66619.pp.ua',
   '66619.eu.org',
   '619-project.eu.org',
   // 微信/QQ 分享外链会先经其跳转确认页（weixin110.qq.com / c.pc.qq.com），
@@ -43,7 +44,7 @@ const R2_UNKNOWN_LENGTH_MAX_BYTES = 15 * 1024 * 1024
 // varying widths (e.g. 692.9896, 693, 720 -> 720) onto a compact ladder collapses
 // duplicate L1/R2 entries and eliminates cold Notion origin misses.
 const CANONICAL_IMAGE_WIDTHS = [
-  240, 320, 360, 480, 640, 720, 960, 1080, 1440, 1920, 2560, 3840
+  160, 192, 240, 320, 360, 480, 640, 720, 960, 1080, 1440, 1920, 2560, 3840
 ]
 // Query parameters that Notion's /image/ endpoint ignores completely; keeping
 // them in the cache key fragments L1 and R2 across identical image bytes.

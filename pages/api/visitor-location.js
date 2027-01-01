@@ -10,6 +10,31 @@ function normalizeIp(value) {
   return ip.startsWith('::ffff:') ? ip.slice(7) : ip
 }
 
+function decodeHeaderValue(value) {
+  if (!value || typeof value !== 'string') return ''
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  try {
+    return decodeURIComponent(trimmed)
+  } catch {
+    return trimmed
+  }
+}
+
+function resolveEdgeGeoCity(headers = {}) {
+  const city =
+    decodeHeaderValue(headers['x-vercel-ip-city']) ||
+    decodeHeaderValue(headers['cf-ipcity'])
+  const region =
+    decodeHeaderValue(headers['x-vercel-ip-country-region']) ||
+    decodeHeaderValue(headers['cf-region'])
+  const country =
+    decodeHeaderValue(headers['x-vercel-ip-country']) ||
+    decodeHeaderValue(headers['cf-ipcountry'])
+
+  return city || region || country || ''
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'private, no-store, max-age=0')
 
@@ -20,7 +45,11 @@ export default async function handler(req, res) {
 
   const ak = process.env.BAIDU_MAP_AK
   if (!ak) {
-    return res.status(503).json({ error: 'Location service is not configured' })
+    const edgeCity = resolveEdgeGeoCity(req.headers)
+    if (edgeCity) {
+      return res.status(200).json({ city: edgeCity })
+    }
+    return res.status(200).json({ city: UNKNOWN_CITY, configured: false })
   }
 
   const ip = normalizeIp(getClientIp(req))
@@ -42,7 +71,9 @@ export default async function handler(req, res) {
       headers: { Accept: 'application/json' }
     })
     if (!response.ok) {
-      return res.status(200).json({ city: UNKNOWN_CITY })
+      return res
+        .status(200)
+        .json({ city: resolveEdgeGeoCity(req.headers) || UNKNOWN_CITY })
     }
 
     const data = await response.json()
@@ -50,12 +81,16 @@ export default async function handler(req, res) {
     const city =
       detail?.city || detail?.province || detail?.district || detail?.nation
     if (Number(data?.status) !== 0 || !city) {
-      return res.status(200).json({ city: UNKNOWN_CITY })
+      return res
+        .status(200)
+        .json({ city: resolveEdgeGeoCity(req.headers) || UNKNOWN_CITY })
     }
 
     return res.status(200).json({ city })
   } catch (error) {
-    return res.status(200).json({ city: UNKNOWN_CITY })
+    return res
+      .status(200)
+      .json({ city: resolveEdgeGeoCity(req.headers) || UNKNOWN_CITY })
   } finally {
     clearTimeout(timeoutId)
   }

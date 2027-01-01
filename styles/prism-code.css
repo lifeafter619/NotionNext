@@ -93,7 +93,7 @@ pre.notion-code[class*='language-'].line-numbers {
 .token.prolog,
 .token.doctype,
 .token.cdata {
-  color: #6e7781;
+  color: #57606a;
   font-style: italic;
 }
 
@@ -185,7 +185,7 @@ pre.notion-code[class*='language-'].line-numbers {
 :where(.dark) .token.prolog,
 :where(.dark) .token.doctype,
 :where(.dark) .token.cdata {
-  color: #7f848e;
+  color: #8f96a3;
 }
 
 :where(.dark) .token.punctuation {

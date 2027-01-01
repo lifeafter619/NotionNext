@@ -348,6 +348,7 @@ const nextConfig = {
           '/vendor/fontawesome-subset/:path*',
           '/css/notion-article.css',
           '/css/prism-code.css',
+          '/images/avatar-96.webp',
           '/images/heo/:path*',
           '/images/themes-preview/:path*',
           '/fonts/:path*',

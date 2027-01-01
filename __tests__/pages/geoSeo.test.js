@@ -204,8 +204,11 @@ describe('GEO & SEO enhancements', () => {
 
       const llmsResponse = makeResponse()
       await getLlmsServerSideProps({ res: llmsResponse.res })
-      expect(llmsResponse.chunks.join('')).toContain('- URL:')
-      expect(llmsResponse.chunks.join('')).not.toContain('notion.example.com')
+      const llmsText = llmsResponse.chunks.join('')
+      expect(llmsText).toContain('- URL:')
+      expect(llmsText).toMatch(/- \[Home\]\(https?:\/\/[^)]+\)/)
+      expect(llmsText).toMatch(/- \[Sitemap\]\(https?:\/\/[^)]+\/sitemap\.xml\)/)
+      expect(llmsText).not.toContain('notion.example.com')
       expect(llmsResponse.res.setHeader).toHaveBeenCalledWith(
         'Cache-Control',
         'public, s-maxage=3600, stale-while-revalidate=86400'

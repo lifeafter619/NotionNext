@@ -54,6 +54,15 @@ export function buildLlmsTxt({ siteInfo, allPages, NOTION_CONFIG }) {
     if (siteConfigBoolean('ENABLE_RSS', true, NOTION_CONFIG)) {
       lines.push(`- RSS Feed: ${link}/rss/feed.xml`)
     }
+    lines.push('', '## Navigation')
+    lines.push(`- [Home](${link}): Main site entry point`)
+    lines.push(`- [Archive](${link}/archive): Complete chronological archive`)
+    lines.push(`- [Categories](${link}/category): Browse posts by category`)
+    lines.push(`- [Tags](${link}/tag): Browse posts by tag`)
+    lines.push(`- [Sitemap](${link}/sitemap.xml): XML sitemap of all public URLs`)
+    if (siteConfigBoolean('ENABLE_RSS', true, NOTION_CONFIG)) {
+      lines.push(`- [RSS Feed](${link}/rss/feed.xml): Full-content syndication feed`)
+    }
   }
 
   const sourcePages =

@@ -100,7 +100,7 @@ describe('heo PostHeader password metadata', () => {
       />
     )
 
-    expect(html).toContain('data-width="240"')
-    expect(html).toContain('data-height="135"')
+    expect(html).toContain('data-width="160"')
+    expect(html).toContain('data-height="90"')
   })
 })

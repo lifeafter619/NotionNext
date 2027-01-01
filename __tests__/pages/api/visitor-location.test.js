@@ -52,12 +52,27 @@ describe('/api/visitor-location', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('requires a server-side Baidu AK', async () => {
+  it('falls back to edge geo headers or degrades gracefully when Baidu AK is absent', async () => {
     delete process.env.BAIDU_MAP_AK
-    const res = createResponse()
-    await handler(createRequest(), res)
 
-    expect(res.statusCode).toBe(503)
+    const edgeRes = createResponse()
+    await handler(
+      createRequest({
+        headers: {
+          'x-forwarded-for': '203.0.113.8',
+          'x-vercel-ip-city': 'Hong%20Kong'
+        }
+      }),
+      edgeRes
+    )
+    expect(edgeRes.statusCode).toBe(200)
+    expect(edgeRes.body).toEqual({ city: 'Hong Kong' })
+    expect(fetch).not.toHaveBeenCalled()
+
+    const fallbackRes = createResponse()
+    await handler(createRequest(), fallbackRes)
+    expect(fallbackRes.statusCode).toBe(200)
+    expect(fallbackRes.body).toEqual({ city: '未知地区', configured: false })
     expect(fetch).not.toHaveBeenCalled()
   })
 
