@@ -26,6 +26,19 @@ const SITE_URL = (process.env.SITE_URL || 'https://619.pp.ua').replace(
 )
 const CONCURRENCY = clampInt(process.env.WARMUP_CONCURRENCY, 4, 1, 16)
 const LIMIT = clampInt(process.env.WARMUP_LIMIT, Infinity, 1, Infinity)
+const WARMUP_CDN_IMAGES = process.env.WARMUP_CDN_IMAGES !== 'false'
+const CDN_IMAGE_HOST = (
+  process.env.CDN_IMAGE_HOST ||
+  process.env.NEXT_PUBLIC_NOTION_HOST ||
+  'https://img.cdn.619.pp.ua'
+).replace(/\/+$/, '')
+const CDN_IMAGE_CONCURRENCY = clampInt(
+  process.env.WARMUP_CDN_CONCURRENCY,
+  8,
+  1,
+  24
+)
+const CDN_IMAGE_LIMIT = clampInt(process.env.WARMUP_CDN_LIMIT, 200, 1, 2000)
 const REQUEST_TIMEOUT_MS = 45 * 1000 // vercel.json 里页面函数 maxDuration=30s，留出余量
 const RETRIES = 1
 const USER_AGENT = 'NotionNext-ISR-Warmup/1.0 (+https://github.com/tangly1024/NotionNext)'
@@ -95,12 +108,38 @@ async function collectSeedLinks() {
   return urls
 }
 
-async function warmUrl(url) {
+function extractCdnImageUrls(html, collector) {
+  if (!WARMUP_CDN_IMAGES || !CDN_IMAGE_HOST || typeof html !== 'string') return
+  const escapedHost = CDN_IMAGE_HOST.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(
+    `${escapedHost}/(?:image|images|icons)/[^"'\\s<>)]+`,
+    'g'
+  )
+  for (const match of html.matchAll(pattern)) {
+    const raw = match[0].replace(/&amp;/g, '&')
+    if (collector.size < CDN_IMAGE_LIMIT) {
+      collector.add(raw)
+    }
+  }
+}
+
+async function warmUrl(url, { drain = true, imageCollector = null } = {}) {
   let lastError = ''
   for (let attempt = 0; attempt <= RETRIES; attempt++) {
     try {
-      const { res, elapsedMs } = await fetchWithTimeout(url, { drain: true })
-      return { url, ok: res.ok, status: res.status, elapsedMs }
+      const { res, body, elapsedMs } = await fetchWithTimeout(url, {
+        drain: imageCollector ? false : drain
+      })
+      if (imageCollector && res.ok && typeof body === 'string') {
+        extractCdnImageUrls(body, imageCollector)
+      }
+      return {
+        url,
+        ok: res.ok,
+        status: res.status,
+        elapsedMs,
+        edgeCache: res.headers.get('x-notion-image-proxy-edge-cache') || ''
+      }
     } catch (error) {
       lastError = error.name === 'AbortError' ? 'timeout' : error.message
     }
@@ -108,18 +147,20 @@ async function warmUrl(url) {
   return { url, ok: false, status: 0, error: lastError }
 }
 
-async function runPool(urls, concurrency) {
+async function runPool(urls, concurrency, options = {}) {
   const queue = [...urls]
   const results = []
+  const labelPrefix = options.prefix || '[warm]'
   const workers = Array.from({ length: concurrency }, async () => {
     while (queue.length > 0) {
       const url = queue.shift()
-      const result = await warmUrl(url)
+      const result = await warmUrl(url, options)
       results.push(result)
+      const cacheTag = result.edgeCache ? ` [${result.edgeCache}]` : ''
       const label = result.ok
-        ? `${result.status} ${result.elapsedMs}ms`
+        ? `${result.status} ${result.elapsedMs}ms${cacheTag}`
         : `FAIL ${result.status || result.error}`
-      console.log(`[warm] ${label}  ${url}`)
+      console.log(`${labelPrefix} ${label}  ${url}`)
     }
   })
   await Promise.all(workers)
@@ -145,12 +186,32 @@ async function main() {
     `[warm] sitemap=${sitemapUrls.length} discovered=${seedUrls.length} total(dedup)=${urls.length}`
   )
 
-  const results = await runPool(urls, CONCURRENCY)
+  const discoveredCdnImages = WARMUP_CDN_IMAGES ? new Set() : null
+  const results = await runPool(urls, CONCURRENCY, {
+    imageCollector: discoveredCdnImages
+  })
   const failed = results.filter(r => !r.ok)
   const elapsed = ((Date.now() - started) / 1000).toFixed(1)
   console.log(
-    `[warm] done ok=${results.length - failed.length} failed=${failed.length} elapsed=${elapsed}s`
+    `[warm] pages done ok=${results.length - failed.length} failed=${failed.length} elapsed=${elapsed}s`
   )
+
+  if (discoveredCdnImages && discoveredCdnImages.size > 0) {
+    const imgUrls = [...discoveredCdnImages]
+    console.log(
+      `[warm-cdn] warming ${imgUrls.length} CDN images on ${CDN_IMAGE_HOST} concurrency=${CDN_IMAGE_CONCURRENCY}`
+    )
+    const imgStarted = Date.now()
+    const imgResults = await runPool(imgUrls, CDN_IMAGE_CONCURRENCY, {
+      drain: true,
+      prefix: '[warm-cdn]'
+    })
+    const imgFailed = imgResults.filter(r => !r.ok)
+    const imgElapsed = ((Date.now() - imgStarted) / 1000).toFixed(1)
+    console.log(
+      `[warm-cdn] done ok=${imgResults.length - imgFailed.length} failed=${imgFailed.length} elapsed=${imgElapsed}s`
+    )
+  }
 
   // 少量失败（页面下线、瞬时超时）不影响整体预热效果；大面积失败才让 CI 变红
   if (failed.length > results.length / 2) {

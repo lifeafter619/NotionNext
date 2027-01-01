@@ -166,9 +166,10 @@ test('sorts query parameters and returns validated image responses', async () =>
   assert.equal(fetchedUrl, 'https://www.notion.so/images/cover.jpg?a=1&z=2')
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('content-type'), 'image/png')
-  assert.equal(response.headers.get('x-notion-image-proxy'), 'v11')
+  assert.equal(response.headers.get('x-notion-image-proxy'), 'v12')
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
-  assert.match(response.headers.get('cache-control'), /immutable/)
+  assert.equal(response.headers.get('timing-allow-origin'), '*')
+  assert.match(response.headers.get('cache-control'), /max-age=31536000.*immutable/)
   assert.deepEqual(
     new Uint8Array(await response.arrayBuffer()),
     new Uint8Array([1, 2, 3])
@@ -188,7 +189,7 @@ test('does not turn a successful non-image response into a cacheable image', asy
 
   assert.equal(response.status, 502)
   assert.equal(response.headers.get('cache-control'), 'no-store, max-age=0')
-  assert.equal(response.headers.get('x-notion-image-proxy'), 'v11')
+  assert.equal(response.headers.get('x-notion-image-proxy'), 'v12')
   assert.equal(await response.text(), 'Notion did not return an image')
 })
 
@@ -489,7 +490,7 @@ test('does not retry genuine uncached upstream errors', async () => {
   assert.equal(response.status, 502)
 })
 
-test('uses a plan-safe forced edge TTL on the upstream fetch', async () => {
+test('uses a plan-safe forced edge TTL and blocks 4xx/5xx L3 caching', async () => {
   let fetchedOptions
   globalThis.fetch = async (_url, options) => {
     fetchedOptions = options
@@ -499,7 +500,10 @@ test('uses a plan-safe forced edge TTL on the upstream fetch', async () => {
   await worker.fetch(new Request('https://cdn.example.com/images/cover.jpg'))
 
   assert.equal(fetchedOptions.cf.cacheEverything, true)
-  assert.equal(fetchedOptions.cf.cacheTtl, 60 * 60 * 24 * 30)
+  assert.deepEqual(fetchedOptions.cf.cacheTtlByStatus, {
+    '200-299': 60 * 60 * 24 * 365,
+    '400-599': 0
+  })
 })
 
 test('stores validated assets in R2 and serves the next request from R2', async () => {
@@ -572,22 +576,39 @@ test('shares one R2 object across every bound hostname', async () => {
   assert.equal(second.headers.get('x-notion-image-proxy-edge-cache'), 'R2-HIT')
 })
 
-test('skips R2 storage when the upstream length is unknown', async () => {
+test('buffers and stores chunked unknown-length images in R2, but skips unknown-length files', async () => {
   const { bucket, putCalls } = createMockBucket()
   globalThis.fetch = async () => imageResponse()
   const pending = []
   const ctx = { waitUntil: promise => pending.push(promise) }
 
-  const response = await worker.fetch(
-    new Request('https://cdn.example.com/images/cover.jpg'),
+  const imgRes = await worker.fetch(
+    new Request('https://cdn.example.com/images/chunked.jpg'),
     { ASSET_BUCKET: bucket },
     ctx
   )
-  await response.arrayBuffer()
+  await imgRes.arrayBuffer()
   await Promise.all(pending)
+  assert.equal(imgRes.status, 200)
+  assert.equal(putCalls.length, 1)
 
-  assert.equal(response.status, 200)
-  assert.equal(putCalls.length, 0)
+  // Unknown-length signed file (could be a huge video) must still skip R2
+  globalThis.fetch = async () =>
+    new Response(new Uint8Array([1, 2, 3]), {
+      status: 200,
+      headers: { 'Content-Type': 'application/octet-stream' }
+    })
+  const fileRes = await worker.fetch(
+    new Request(
+      'https://cdn.example.com/signed/attachment%3Afile-id%3Abig.bin?table=block&id=b1'
+    ),
+    { ASSET_BUCKET: bucket },
+    ctx
+  )
+  await fileRes.arrayBuffer()
+  await Promise.all(pending)
+  assert.equal(fileRes.status, 200)
+  assert.equal(putCalls.length, 1)
 })
 
 test('skips R2 storage for assets above the size cap', async () => {
@@ -895,12 +916,33 @@ function imageResponseWithLength() {
 function createMockBucket() {
   const objects = new Map()
   const putCalls = []
+  const headCalls = []
   const bucket = {
-    async get(key) {
+    async head(key) {
+      headCalls.push(key)
       const entry = objects.get(key)
       if (!entry) return null
       return {
-        body: new Response(entry.body.slice(0)).body,
+        size: entry.body.length,
+        httpMetadata: entry.httpMetadata,
+        customMetadata: entry.customMetadata,
+        httpEtag: entry.httpEtag
+      }
+    },
+    async get(key, options) {
+      const entry = objects.get(key)
+      if (!entry) return null
+      let slice = entry.body.slice(0)
+      if (options?.range && typeof options.range.offset === 'number') {
+        const start = options.range.offset
+        const end =
+          typeof options.range.length === 'number'
+            ? start + options.range.length
+            : entry.body.length
+        slice = entry.body.slice(start, end)
+      }
+      return {
+        body: new Response(slice).body,
         size: entry.body.length,
         httpMetadata: entry.httpMetadata,
         customMetadata: entry.customMetadata,
@@ -917,7 +959,7 @@ function createMockBucket() {
       })
     }
   }
-  return { bucket, objects, putCalls }
+  return { bucket, objects, putCalls, headCalls }
 }
 
 function createMockCaches() {
@@ -1083,5 +1125,147 @@ test('ALLOWED_DOMAINS env var overrides the default allow-list', async () => {
   )
   assert.equal(blocked.status, 403)
   assert.equal(fetched, false)
+})
+
+// --- v12 性能优化回归测试 ---
+
+test('canonicalizes /image/ query params (strips t/cache/quality, snaps fractional width) to share L1 & R2 cache', async () => {
+  const { mockCaches } = createMockCaches()
+  globalThis.caches = mockCaches
+  const { bucket } = createMockBucket()
+  const fetchedUrls = []
+  globalThis.fetch = async url => {
+    fetchedUrls.push(url.toString())
+    return imageResponseWithLength()
+  }
+  const pending = []
+  const ctx = { waitUntil: promise => pending.push(promise) }
+  const env = { ASSET_BUCKET: bucket }
+
+  const src = encodeURIComponent(
+    'https://s3-us-west-2.amazonaws.com/secure.notion-static.com/id/photo.png'
+  )
+  const first = await worker.fetch(
+    new Request(
+      `https://cdn.example.com/image/${src}?table=block&id=b1&t=b1&width=692.9896&cache=v2`
+    ),
+    env,
+    ctx
+  )
+  await first.arrayBuffer()
+  await Promise.all(pending)
+
+  assert.equal(fetchedUrls.length, 1)
+  assert.equal(
+    fetchedUrls[0],
+    `https://www.notion.so/image/${src}?id=b1&table=block&width=720`
+  )
+
+  // Equivalent request with different no-op params and rounded width=693 must hit L1!
+  const second = await worker.fetch(
+    new Request(
+      `https://cdn.example.com/image/${src}?width=693&quality=70&table=block&id=b1`
+    ),
+    env,
+    ctx
+  )
+  assert.equal(second.headers.get('x-notion-image-proxy-edge-cache'), 'HIT')
+  assert.equal(second.headers.get('server-timing'), 'cache;desc="L1-HIT"')
+  assert.doesNotMatch(second.headers.get('cache-control'), /s-maxage/)
+  assert.equal(fetchedUrls.length, 1)
+})
+
+test('synthesizes a deterministic ETag when upstream omits one and supports 304', async () => {
+  globalThis.fetch = async () =>
+    new Response(new Uint8Array([1, 2, 3]), {
+      status: 200,
+      headers: { 'Content-Type': 'image/webp', 'Content-Length': '3' }
+    })
+
+  const first = await worker.fetch(
+    new Request('https://cdn.example.com/images/no-etag.webp')
+  )
+  const etag = first.headers.get('etag')
+  assert.match(etag, /^"nip-[0-9a-f]{16}"$/)
+
+  const second = await worker.fetch(
+    new Request('https://cdn.example.com/images/no-etag.webp', {
+      headers: { 'If-None-Match': etag }
+    })
+  )
+  assert.equal(second.status, 304)
+})
+
+test('serves HEAD requests directly from L1 and R2 bucket.head without hitting Notion', async () => {
+  const { bucket, headCalls } = createMockBucket()
+  let fetchCount = 0
+  globalThis.fetch = async () => {
+    fetchCount += 1
+    return imageResponseWithLength()
+  }
+  const pending = []
+  const ctx = { waitUntil: promise => pending.push(promise) }
+  const env = { ASSET_BUCKET: bucket }
+
+  const warm = await worker.fetch(
+    new Request('https://cdn.example.com/images/cover.jpg'),
+    env,
+    ctx
+  )
+  await warm.arrayBuffer()
+  await Promise.all(pending)
+
+  const headRes = await worker.fetch(
+    new Request('https://cdn.example.com/images/cover.jpg', { method: 'HEAD' }),
+    env,
+    ctx
+  )
+  assert.equal(fetchCount, 1)
+  assert.equal(headCalls.length, 1)
+  assert.equal(headRes.status, 200)
+  assert.equal(headRes.headers.get('x-notion-image-proxy-edge-cache'), 'R2-HIT')
+  assert.equal(headRes.headers.get('content-length'), '3')
+  assert.equal(await headRes.text(), '')
+})
+
+test('supports Range requests (206 and 416) and zero-body HEAD on /f/ R2 files', async () => {
+  const { bucket, objects, headCalls } = createMockBucket()
+  objects.set('video.mp4', {
+    body: new Uint8Array([10, 20, 30, 40, 50, 60]),
+    httpMetadata: { contentType: 'video/mp4' },
+    httpEtag: '"vid-etag"'
+  })
+
+  const headRes = await worker.fetch(
+    new Request('https://cdn.example.com/f/video.mp4', { method: 'HEAD' }),
+    { ASSET_BUCKET: bucket }
+  )
+  assert.equal(headRes.status, 200)
+  assert.equal(headRes.headers.get('accept-ranges'), 'bytes')
+  assert.equal(headRes.headers.get('content-length'), '6')
+  assert.equal(headCalls.length, 1)
+
+  const partial = await worker.fetch(
+    new Request('https://cdn.example.com/f/video.mp4', {
+      headers: { Range: 'bytes=1-3' }
+    }),
+    { ASSET_BUCKET: bucket }
+  )
+  assert.equal(partial.status, 206)
+  assert.equal(partial.headers.get('content-range'), 'bytes 1-3/6')
+  assert.equal(partial.headers.get('content-length'), '3')
+  assert.deepEqual(
+    new Uint8Array(await partial.arrayBuffer()),
+    new Uint8Array([20, 30, 40])
+  )
+
+  const invalidRange = await worker.fetch(
+    new Request('https://cdn.example.com/f/video.mp4', {
+      headers: { Range: 'bytes=99-120' }
+    }),
+    { ASSET_BUCKET: bucket }
+  )
+  assert.equal(invalidRange.status, 416)
+  assert.equal(invalidRange.headers.get('content-range'), 'bytes */6')
 })
 

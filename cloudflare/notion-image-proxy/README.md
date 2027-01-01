@@ -38,12 +38,29 @@ Expected headers for a successful image response:
 
 ```text
 Content-Type: image/*
-X-Notion-Image-Proxy: v11
-X-Notion-Image-Proxy-Edge-Cache: MISS    # first request anywhere
-X-Notion-Image-Proxy-Edge-Cache: R2-HIT  # colo cold, served from R2
-X-Notion-Image-Proxy-Edge-Cache: HIT     # served from the local colo cache
-X-Notion-Image-Proxy-Origin-Cache: HIT   # upstream fetch cache, plan-dependent
+Cache-Control: public, max-age=31536000, immutable
+ETag: "nip-..."
+Server-Timing: cache;desc="L1-HIT"        # or R2-HIT / R2-FILE / ORIGIN-...
+X-Notion-Image-Proxy: v12
+X-Notion-Image-Proxy-Edge-Cache: MISS     # first request anywhere
+X-Notion-Image-Proxy-Edge-Cache: R2-HIT   # colo cold, served from R2
+X-Notion-Image-Proxy-Edge-Cache: HIT      # served from the local colo cache
+X-Notion-Image-Proxy-Origin-Cache: HIT    # upstream fetch cache, plan-dependent
 ```
+
+## v12 Performance Highlights
+
+- **Canonical `/image/` cache keys**: strips no-op query params (`t`, `cache`, `quality`, `q`, `fmt`, `fm`, `auto`) and snaps fractional/arbitrary `width` values up onto a compact ladder (`240..3840`), collapsing duplicate L1 & R2 entries.
+- **Chunked image R2 persistence**: Notion image responses without `Content-Length` are asynchronously buffered (up to 15 MB) in `ctx.waitUntil` and written to R2 instead of being dropped.
+- **1-year immutable TTL + synthesized strong `ETag`**: eliminates re-downloads and supports zero-byte `304 Not Modified` even when Notion omits `ETag`.
+- **Zero-body `HEAD` hits on L1 & R2 (`bucket.head`)**: avoids Notion round-trips for file/image probes.
+- **HTTP `Range` (`206 Partial Content`) on `/f/<key>`**: enables smooth video/audio seeking on R2-hosted files.
+- **Negative-caching protection (`cacheTtlByStatus`) + upstream timeouts (`504`)**: prevents 4xx/5xx upstream errors from sticking in L3 cache.
+
+Recommended free Cloudflare dashboard toggles for `img.cdn.619.pp.ua`:
+1. **Caching → Tiered Cache → Smart Tiered Caching**: ON
+2. **Speed → Optimization → Protocol Optimization**: HTTP/3 (with QUIC) + 0-RTT Connection Resumption: ON
+3. **Speed → Optimization → Content Optimization**: Early Hints: ON
 
 ## Image-bed route: `/f/<key>`
 

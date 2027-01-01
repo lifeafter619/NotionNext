@@ -1,6 +1,6 @@
 const NOTION_ORIGIN = 'https://www.notion.so'
 const WALINE_EMOJI_ORIGIN = 'https://unpkg.com'
-const PROXY_VERSION = 'v11'
+const PROXY_VERSION = 'v12'
 
 // 图床直读路由前缀：/f/<key> 直接返回 R2 桶中手动上传的对象
 const R2_FILE_ROUTE_PREFIX = '/f/'
@@ -24,14 +24,41 @@ const DEFAULT_ALLOWED_DOMAINS = [
   '127.0.0.1'
 ]
 
-// Notion uploaded assets have stable, ID-based URLs. Keep those warm longer.
-const IMMUTABLE_EDGE_TTL = 60 * 60 * 24 * 30
-const IMMUTABLE_BROWSER_TTL = 60 * 60 * 24 * 7
+// Notion uploaded assets have stable, ID-based URLs. Cache immutable assets
+// for 1 year in both browsers and edge so repeat visitors pay 0 network RTT.
+const IMMUTABLE_EDGE_TTL = 60 * 60 * 24 * 365
+const IMMUTABLE_BROWSER_TTL = 60 * 60 * 24 * 365
+const MUTABLE_EDGE_TTL = 60 * 60 * 24 * 30
+const MUTABLE_BROWSER_TTL = 60 * 60 * 24
 
 // Cap what a single asset may occupy in the R2 persistence layer so a few
 // large videos cannot exhaust the free 10 GB storage tier. Range-streamed
 // video bypasses storage anyway; this only bounds rare full downloads.
 const R2_MAX_OBJECT_BYTES = 100 * 1024 * 1024
+// Chunked image/JSON responses from Notion often omit Content-Length.
+// Buffer up to 15 MB asynchronously in waitUntil so they still persist in R2.
+const R2_UNKNOWN_LENGTH_MAX_BYTES = 15 * 1024 * 1024
+
+// Canonical width ladder for /image/ requests. Snapping fractional or slightly
+// varying widths (e.g. 692.9896, 693, 720 -> 720) onto a compact ladder collapses
+// duplicate L1/R2 entries and eliminates cold Notion origin misses.
+const CANONICAL_IMAGE_WIDTHS = [
+  240, 320, 360, 480, 640, 720, 960, 1080, 1440, 1920, 2560, 3840
+]
+// Query parameters that Notion's /image/ endpoint ignores completely; keeping
+// them in the cache key fragments L1 and R2 across identical image bytes.
+const STRIPPED_NOTION_IMAGE_PARAMS = new Set([
+  't',
+  'cache',
+  'quality',
+  'q',
+  'fmt',
+  'fm',
+  'auto'
+])
+
+const UPSTREAM_IMAGE_TIMEOUT_MS = 15000
+const UPSTREAM_FILE_TIMEOUT_MS = 30000
 
 // A fixed format preference maximizes cache sharing between browsers. Notion
 // currently returns WebP for the site's image URLs while keeping the original
@@ -57,7 +84,8 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
   'Access-Control-Expose-Headers':
-    'Accept-Ranges, Content-Disposition, Content-Length, Content-Range, Content-Type, ETag, Last-Modified'
+    'Accept-Ranges, Content-Disposition, Content-Length, Content-Range, Content-Type, ETag, Last-Modified',
+  'Timing-Allow-Origin': '*'
 }
 
 // cf-cache-status values that mean the response body came from Cloudflare's
@@ -93,20 +121,23 @@ export default {
     }
 
     const policy = getCachePolicy(url, routeKind)
-    const upstreamUrl = createUpstreamUrl(url)
+    const canonicalUrl = canonicalizeAssetUrl(url, routeKind)
+    const upstreamUrl = createUpstreamUrl(canonicalUrl)
     const hasRange = request.headers.has('range')
-    const isFileHeadProbe = routeKind === 'file' && request.method === 'HEAD'
+    const isHead = request.method === 'HEAD'
+    const isFileHeadProbe = routeKind === 'file' && isHead
     const isPartialRequest =
       routeKind === 'file' && (hasRange || isFileHeadProbe)
 
-    // Only complete GET responses participate in any storage layer. Ranges
-    // and HEAD probes always stream through untouched.
+    // Both GET and HEAD (without Range) can read from L1 and R2; only full GET
+    // responses write back into cache storage.
+    const canReadCache = (request.method === 'GET' || isHead) && !hasRange
     const wantsStoredResponse = request.method === 'GET' && !hasRange
 
     // Layer 1: the per-colo Cache API — fastest, fully Worker-controlled, and
     // identical on every plan. Only validated asset responses are ever stored.
-    const edgeCache = wantsStoredResponse ? getEdgeCache() : null
-    const edgeCacheKey = edgeCache ? createEdgeCacheKey(url) : null
+    const edgeCache = canReadCache ? getEdgeCache() : null
+    const edgeCacheKey = edgeCache ? createEdgeCacheKey(canonicalUrl) : null
     if (edgeCache) {
       let cached = null
       try {
@@ -114,10 +145,16 @@ export default {
       } catch (_) {}
       if (cached) {
         const headers = new Headers(cached.headers)
+        headers.set('Cache-Control', browserCacheControl(policy))
         headers.set('X-Notion-Image-Proxy-Edge-Cache', 'HIT')
-        if (isNotModified(request.headers, cached.headers)) {
+        headers.set('Server-Timing', 'cache;desc="L1-HIT"')
+        if (isNotModified(request.headers, headers)) {
           if (cached.body) await cached.body.cancel()
           return new Response(null, { status: 304, headers })
+        }
+        if (isHead) {
+          if (cached.body) await cached.body.cancel()
+          return new Response(null, { status: cached.status, headers })
         }
         return new Response(cached.body, {
           status: cached.status,
@@ -131,27 +168,42 @@ export default {
     // 放在 L1 之后，重复请求仍由本机房缓存直接返回。
     if (routeKind === 'r2-file') {
       return serveBucketFile(request, env, ctx, url, policy, {
-        edgeCache,
-        edgeCacheKey
+        edgeCache: wantsStoredResponse ? edgeCache : null,
+        edgeCacheKey: wantsStoredResponse ? edgeCacheKey : null
       })
     }
 
     // Layer 2: R2 persistence — global and durable. A colo that has never
-    // seen an asset reads it from R2 in ~100ms instead of going back to
+    // seen an asset reads it from R2 in ~50-100ms instead of going back to
     // Notion in seconds, then repopulates its local Cache API copy.
-    const bucket = wantsStoredResponse ? getAssetBucket(env) : null
-    const r2Key = bucket ? await createR2Key(url) : null
+    const bucket = canReadCache ? getAssetBucket(env) : null
+    const r2KeyInfo =
+      bucket || policy.immutable ? await createR2KeyInfo(canonicalUrl) : null
+    const r2Key = bucket ? r2KeyInfo?.key : null
+    const fallbackEtag = r2KeyInfo ? `"nip-${r2KeyInfo.hash.slice(0, 16)}"` : null
+
     if (bucket && r2Key) {
-      let stored = null
-      try {
-        stored = await bucket.get(r2Key)
-      } catch (_) {}
-      if (stored) {
-        return respondFromR2(stored, request, policy, {
-          edgeCache,
-          edgeCacheKey,
-          ctx
-        })
+      if (isHead && typeof bucket.head === 'function') {
+        let headObj = null
+        try {
+          headObj = await bucket.head(r2Key)
+        } catch (_) {}
+        if (headObj) {
+          return respondHeadFromR2(headObj, request, policy, fallbackEtag)
+        }
+      } else if (!isHead) {
+        let stored = null
+        try {
+          stored = await bucket.get(r2Key)
+        } catch (_) {}
+        if (stored) {
+          return respondFromR2(stored, request, policy, {
+            edgeCache,
+            edgeCacheKey,
+            ctx,
+            fallbackEtag
+          })
+        }
       }
     }
 
@@ -170,29 +222,39 @@ export default {
     }
     if (isFileHeadProbe) upstreamHeaders.Range = 'bytes=0-0'
 
+    const timeoutMs =
+      routeKind === 'file' ? UPSTREAM_FILE_TIMEOUT_MS : UPSTREAM_IMAGE_TIMEOUT_MS
     let upstreamResponse
     try {
       // Layer 3: fetch() subrequest caching (benefits from Tiered Cache when
-      // enabled for the zone). cacheTtl — unlike cacheEverything alone — also
-      // overrides upstream no-store/private directives, which Notion's signed
-      // asset endpoints send; without the override every request goes back to
-      // Notion. A negative TTL disables storage for partial responses so a
-      // range slice can never become the cache entry for the full asset.
-      upstreamResponse = await fetch(upstreamUrl, {
+      // enabled for the zone). cacheTtlByStatus overrides Notion's private/
+      // no-store headers for 2xx while preventing 4xx/5xx from sticking in L3.
+      const cfOptions = isPartialRequest
+        ? { cacheEverything: false, cacheTtl: -1 }
+        : {
+            cacheEverything: true,
+            cacheTtlByStatus: {
+              '200-299': policy.edgeTtl,
+              '400-599': 0
+            }
+          }
+      const fetchInit = {
         // Notion's signed file endpoint rejects HEAD. Fetch one byte instead,
         // then synthesize a standards-compatible HEAD response below.
         method: isFileHeadProbe ? 'GET' : request.method,
         redirect: 'follow',
         headers: upstreamHeaders,
-        cf: {
-          cacheEverything: !isPartialRequest,
-          cacheTtl: isPartialRequest ? -1 : policy.edgeTtl
-        }
-      })
-    } catch (_) {
+        cf: cfOptions
+      }
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        fetchInit.signal = AbortSignal.timeout(timeoutMs)
+      }
+      upstreamResponse = await fetch(upstreamUrl, fetchInit)
+    } catch (error) {
+      const isTimeout = error?.name === 'TimeoutError' || error?.name === 'AbortError'
       return proxyErrorResponse(
         request,
-        502,
+        isTimeout ? 504 : 502,
         getUpstreamFailureMessage(routeKind)
       )
     }
@@ -212,16 +274,21 @@ export default {
     ) {
       if (upstreamResponse.body) await upstreamResponse.body.cancel()
       try {
-        upstreamResponse = await fetch(upstreamUrl, {
+        const retryInit = {
           method: request.method,
           redirect: 'follow',
           headers: upstreamHeaders,
           cf: { cacheEverything: false, cacheTtl: -1 }
-        })
-      } catch (_) {
+        }
+        if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+          retryInit.signal = AbortSignal.timeout(timeoutMs)
+        }
+        upstreamResponse = await fetch(upstreamUrl, retryInit)
+      } catch (error) {
+        const isTimeout = error?.name === 'TimeoutError' || error?.name === 'AbortError'
         return proxyErrorResponse(
           request,
-          502,
+          isTimeout ? 504 : 502,
           getUpstreamFailureMessage(routeKind)
         )
       }
@@ -240,6 +307,9 @@ export default {
     }
 
     const headers = copyAssetHeaders(upstreamResponse.headers)
+    if (!headers.has('etag') && fallbackEtag && !isPartialRequest) {
+      headers.set('ETag', fallbackEtag)
+    }
     headers.set('Cache-Control', browserCacheControl(policy))
 
     // This controls Workers Caching when it is enabled for the Worker, without
@@ -257,14 +327,15 @@ export default {
     })
 
     headers.set('X-Notion-Image-Proxy-Origin-Cache', upstreamCacheStatus)
+    headers.set('Server-Timing', `cache;desc="ORIGIN-${upstreamCacheStatus}"`)
 
     // Honor browser validators without transferring an unchanged image again.
     // We intentionally compare against the cached upstream representation after
     // fixing Accept, so the validator always refers to the same image format.
     if (
       request.method === 'GET' &&
-      !request.headers.has('range') &&
-      isNotModified(request.headers, upstreamResponse.headers)
+      !hasRange &&
+      isNotModified(request.headers, headers)
     ) {
       if (upstreamResponse.body) await upstreamResponse.body.cancel()
       return new Response(null, { status: 304, headers })
@@ -274,7 +345,7 @@ export default {
     // Cloudflare from applying Content-Encoding a second time while streaming;
     // unencoded formats remain eligible for normal edge compression.
     const encodeBody = headers.has('content-encoding') ? 'manual' : 'automatic'
-    if (request.method === 'HEAD' && upstreamResponse.body) {
+    if (isHead && upstreamResponse.body) {
       await upstreamResponse.body.cancel()
     }
 
@@ -309,16 +380,19 @@ export default {
       }
 
       const contentLength = Number(headers.get('content-length'))
-      if (
-        bucket &&
-        r2Key &&
+      const hasKnownLength =
         Number.isFinite(contentLength) &&
         contentLength > 0 &&
         contentLength <= R2_MAX_OBJECT_BYTES
-      ) {
+      const canBufferUnknownLength =
+        !headers.has('content-length') && routeKind !== 'file'
+
+      if (bucket && r2Key && (hasKnownLength || canBufferUnknownLength)) {
         const [nextClientBody, r2Body] = clientBody.tee()
         clientBody = nextClientBody
-        const r2Put = putInR2(bucket, r2Key, r2Body, contentLength, headers)
+        const r2Put = hasKnownLength
+          ? putInR2(bucket, r2Key, r2Body, contentLength, headers)
+          : putUnknownLengthInR2(bucket, r2Key, r2Body, headers)
         if (ctx && typeof ctx.waitUntil === 'function') {
           ctx.waitUntil(r2Put)
         }
@@ -337,15 +411,12 @@ export default {
       headers.set('X-Notion-Image-Proxy-Edge-Cache', 'MISS')
     }
 
-    return new Response(
-      request.method === 'HEAD' ? null : upstreamResponse.body,
-      {
-        status: isFileHeadProbe ? 200 : upstreamResponse.status,
-        statusText: upstreamResponse.statusText,
-        headers,
-        encodeBody
-      }
-    )
+    return new Response(isHead ? null : upstreamResponse.body, {
+      status: isFileHeadProbe ? 200 : upstreamResponse.status,
+      statusText: upstreamResponse.statusText,
+      headers,
+      encodeBody
+    })
   }
 }
 
@@ -363,30 +434,58 @@ function getAssetBucket(env) {
   return env && env.ASSET_BUCKET ? env.ASSET_BUCKET : null
 }
 
+function snapCanonicalWidth(rawWidth) {
+  const parsed = Number(rawWidth)
+  if (!Number.isFinite(parsed) || parsed <= 0) return null
+  const clamped = Math.min(3840, Math.max(16, Math.ceil(parsed)))
+  for (const step of CANONICAL_IMAGE_WIDTHS) {
+    if (clamped <= step) return String(step)
+  }
+  return String(CANONICAL_IMAGE_WIDTHS[CANONICAL_IMAGE_WIDTHS.length - 1])
+}
+
+/**
+ * Normalize query order and collapse no-op / fractional parameters on Notion
+ * /image/ URLs so L1 Cache API, R2, and upstream subrequest caches all share
+ * one canonical entry per asset+width.
+ */
+function canonicalizeAssetUrl(url, routeKind) {
+  const normalized = new URL(url.toString())
+  normalized.hash = ''
+
+  if (routeKind === 'image' && normalized.pathname.startsWith('/image/')) {
+    for (const param of STRIPPED_NOTION_IMAGE_PARAMS) {
+      normalized.searchParams.delete(param)
+    }
+    if (normalized.searchParams.has('width')) {
+      const snapped = snapCanonicalWidth(normalized.searchParams.get('width'))
+      if (snapped) normalized.searchParams.set('width', snapped)
+      else normalized.searchParams.delete('width')
+    }
+  }
+
+  normalized.searchParams.sort()
+  return normalized
+}
+
 // Same-normalization as the upstream URL: sorting the query collapses
 // semantically identical eyeball URLs onto one Cache API entry.
-function createEdgeCacheKey(url) {
-  const normalized = new URL(url.toString())
-  normalized.searchParams.sort()
-  normalized.hash = ''
-  return new Request(normalized.toString(), { method: 'GET' })
+function createEdgeCacheKey(canonicalUrl) {
+  return new Request(canonicalUrl.toString(), { method: 'GET' })
 }
 
 // R2 keys hash the normalized path+query (host excluded, so every hostname
 // bound to this Worker shares one stored copy). Hashing keeps keys well under
 // the 1024-byte R2 limit no matter how long the encoded Notion URL is.
-async function createR2Key(url) {
-  const normalized = new URL(url.toString())
-  normalized.searchParams.sort()
-  normalized.hash = ''
+async function createR2KeyInfo(canonicalUrl) {
   const material = new TextEncoder().encode(
-    normalized.pathname + normalized.search
+    canonicalUrl.pathname + canonicalUrl.search
   )
   const digest = await crypto.subtle.digest('SHA-256', material)
-  const hex = [...new Uint8Array(digest)]
+  const hash = [...new Uint8Array(digest)]
     .map(byte => byte.toString(16).padStart(2, '0'))
     .join('')
-  return `v1/${hex}`
+  return { hash, key: `v1/${hash}` }
 }
 
 function browserCacheControl(policy) {
@@ -400,7 +499,7 @@ function edgeCacheControl(policy) {
 }
 
 // The stored colo-cache copy carries s-maxage so the Cache API keeps it for
-// the long edge TTL while browsers keep using the shorter max-age.
+// the long edge TTL while browsers keep using browserCacheControl().
 function coloCacheHeaders(headers, policy) {
   const cacheHeaders = new Headers(headers)
   cacheHeaders.set(
@@ -421,16 +520,24 @@ function buildForwardedHeaderSnapshot(headers) {
   return snapshot
 }
 
-function putInR2(bucket, key, body, contentLength, headers) {
-  const options = {
+function buildR2PutOptions(headers, explicitLength) {
+  const snapshot = buildForwardedHeaderSnapshot(headers)
+  if (explicitLength !== undefined) {
+    snapshot['content-length'] = String(explicitLength)
+  }
+  return {
     httpMetadata: {
       contentType: headers.get('content-type') || undefined,
       contentDisposition: headers.get('content-disposition') || undefined
     },
     customMetadata: {
-      fwd: JSON.stringify(buildForwardedHeaderSnapshot(headers))
+      fwd: JSON.stringify(snapshot)
     }
   }
+}
+
+function putInR2(bucket, key, body, contentLength, headers) {
+  const options = buildR2PutOptions(headers, contentLength)
 
   // R2 needs a known body length. FixedLengthStream provides it in the
   // Workers runtime; elsewhere (tests) the stream is passed through as-is.
@@ -443,19 +550,54 @@ function putInR2(bucket, key, body, contentLength, headers) {
   return Promise.resolve(bucket.put(key, body, options)).catch(() => {})
 }
 
-function respondFromR2(stored, request, policy, { edgeCache, edgeCacheKey, ctx }) {
+async function putUnknownLengthInR2(bucket, key, body, headers) {
+  try {
+    const reader = body.getReader()
+    const chunks = []
+    let totalBytes = 0
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value || value.byteLength === 0) continue
+      totalBytes += value.byteLength
+      if (totalBytes > R2_UNKNOWN_LENGTH_MAX_BYTES) {
+        await reader.cancel().catch(() => {})
+        return
+      }
+      chunks.push(value)
+    }
+
+    if (totalBytes === 0) return
+
+    const merged = new Uint8Array(totalBytes)
+    let offset = 0
+    for (const chunk of chunks) {
+      merged.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+
+    await bucket.put(key, merged, buildR2PutOptions(headers, totalBytes))
+  } catch (_) {}
+}
+
+function buildHeadersFromR2Meta(meta, policy, fallbackEtag) {
   const headers = new Headers()
   try {
-    const forwarded = JSON.parse(stored.customMetadata?.fwd || '{}')
+    const forwarded = JSON.parse(meta.customMetadata?.fwd || '{}')
     for (const [name, value] of Object.entries(forwarded)) {
       if (typeof value === 'string' && value) headers.set(name, value)
     }
   } catch (_) {}
-  if (!headers.has('content-type') && stored.httpMetadata?.contentType) {
-    headers.set('Content-Type', stored.httpMetadata.contentType)
+  if (!headers.has('content-type') && meta.httpMetadata?.contentType) {
+    headers.set('Content-Type', meta.httpMetadata.contentType)
   }
-  if (stored.size !== undefined && stored.size !== null) {
-    headers.set('Content-Length', String(stored.size))
+  if (meta.size !== undefined && meta.size !== null) {
+    headers.set('Content-Length', String(meta.size))
+  }
+  if (!headers.has('etag')) {
+    const etag = meta.httpEtag || fallbackEtag
+    if (etag) headers.set('ETag', etag)
   }
   headers.set('Cache-Control', browserCacheControl(policy))
   headers.set('Cloudflare-CDN-Cache-Control', edgeCacheControl(policy))
@@ -466,6 +608,25 @@ function respondFromR2(stored, request, policy, { edgeCache, edgeCacheKey, ctx }
   })
   headers.set('X-Notion-Image-Proxy-Origin-Cache', 'R2')
   headers.set('X-Notion-Image-Proxy-Edge-Cache', 'R2-HIT')
+  headers.set('Server-Timing', 'cache;desc="R2-HIT"')
+  return headers
+}
+
+function respondHeadFromR2(meta, request, policy, fallbackEtag) {
+  const headers = buildHeadersFromR2Meta(meta, policy, fallbackEtag)
+  if (isNotModified(request.headers, headers)) {
+    return new Response(null, { status: 304, headers })
+  }
+  return new Response(null, { status: 200, headers })
+}
+
+function respondFromR2(
+  stored,
+  request,
+  policy,
+  { edgeCache, edgeCacheKey, ctx, fallbackEtag }
+) {
+  const headers = buildHeadersFromR2Meta(stored, policy, fallbackEtag)
 
   if (isNotModified(request.headers, headers)) {
     if (stored.body) {
@@ -496,8 +657,42 @@ function respondFromR2(stored, request, policy, { edgeCache, edgeCacheKey, ctx }
   return new Response(clientBody, { status: 200, headers })
 }
 
+function parseByteRangeHeader(rangeHeader, totalSize) {
+  if (!rangeHeader || !Number.isFinite(totalSize) || totalSize <= 0) return null
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim())
+  if (!match) return null
+
+  const [, startStr, endStr] = match
+  let start
+  let end
+
+  if (startStr === '' && endStr === '') return null
+  if (startStr === '') {
+    const suffix = Number(endStr)
+    if (!Number.isFinite(suffix) || suffix <= 0) return null
+    start = Math.max(0, totalSize - suffix)
+    end = totalSize - 1
+  } else {
+    start = Number(startStr)
+    end = endStr === '' ? totalSize - 1 : Math.min(Number(endStr), totalSize - 1)
+  }
+
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(end) ||
+    start < 0 ||
+    start >= totalSize ||
+    end < start
+  ) {
+    return { invalid: true }
+  }
+
+  return { offset: start, length: end - start + 1, start, end }
+}
+
 // 图床直读：/f/<key> 返回 R2 桶内手动上传的对象。上传通过控制台、
 // wrangler 或 S3 兼容 API 完成，本路由只读，不提供写入端点。
+// 支持 HEAD 零字节元数据查询与 Range 分片流式播放（206 Partial Content）。
 async function serveBucketFile(
   request,
   env,
@@ -517,44 +712,82 @@ async function serveBucketFile(
     return textResponse(request, 404, 'Not found')
   }
 
+  const rangeHeader = request.headers.get('range')
+  const isHead = request.method === 'HEAD'
+
+  if (isHead && !rangeHeader && typeof bucket.head === 'function') {
+    let headObj = null
+    try {
+      headObj = await bucket.head(key)
+    } catch (_) {}
+    if (!headObj) {
+      return textResponse(request, 404, 'Not found')
+    }
+    const headers = buildBucketFileHeaders(headObj, key, policy)
+    if (isNotModified(request.headers, headers)) {
+      return new Response(null, { status: 304, headers })
+    }
+    return new Response(null, { status: 200, headers })
+  }
+
   let object = null
+  let resolvedRange = null
   try {
-    object = await bucket.get(key)
+    if (rangeHeader) {
+      // Probe total size first if bucket.head is available so we can validate
+      // and pass exact { offset, length } to R2.
+      if (typeof bucket.head === 'function') {
+        const meta = await bucket.head(key)
+        if (!meta) return textResponse(request, 404, 'Not found')
+        const parsed = parseByteRangeHeader(rangeHeader, meta.size)
+        if (parsed?.invalid) {
+          return new Response(null, {
+            status: 416,
+            headers: {
+              ...CORS_HEADERS,
+              'Content-Range': `bytes */${meta.size}`
+            }
+          })
+        }
+        if (parsed) {
+          resolvedRange = parsed
+          object = await bucket.get(key, {
+            range: { offset: parsed.offset, length: parsed.length }
+          })
+        } else {
+          object = await bucket.get(key)
+        }
+      } else {
+        object = await bucket.get(key, { range: request.headers })
+      }
+    } else {
+      object = await bucket.get(key)
+    }
   } catch (_) {}
+
   if (!object || !object.body) {
     return textResponse(request, 404, 'Not found')
   }
 
-  const headers = new Headers()
-  headers.set(
-    'Content-Type',
-    object.httpMetadata?.contentType || guessContentType(key)
-  )
-  if (object.size !== undefined && object.size !== null) {
-    headers.set('Content-Length', String(object.size))
+  const headers = buildBucketFileHeaders(object, key, policy)
+
+  if (resolvedRange && object.size !== undefined && object.size !== null) {
+    headers.set('Content-Length', String(resolvedRange.length))
+    headers.set(
+      'Content-Range',
+      `bytes ${resolvedRange.start}-${resolvedRange.end}/${object.size}`
+    )
+    headers.set('Cache-Control', 'no-store, max-age=0')
+    headers.set('Cloudflare-CDN-Cache-Control', 'no-store')
+    return new Response(isHead ? null : object.body, { status: 206, headers })
   }
-  if (object.httpEtag) {
-    headers.set('ETag', object.httpEtag)
-  }
-  if (object.httpMetadata?.contentDisposition) {
-    headers.set('Content-Disposition', object.httpMetadata.contentDisposition)
-  }
-  headers.set('Cache-Control', browserCacheControl(policy))
-  headers.set('Cloudflare-CDN-Cache-Control', edgeCacheControl(policy))
-  headers.set('X-Content-Type-Options', 'nosniff')
-  headers.set('X-Notion-Image-Proxy', PROXY_VERSION)
-  Object.entries(CORS_HEADERS).forEach(([name, value]) => {
-    headers.set(name, value)
-  })
-  headers.set('X-Notion-Image-Proxy-Origin-Cache', 'R2-FILE')
-  headers.set('X-Notion-Image-Proxy-Edge-Cache', 'MISS')
 
   if (isNotModified(request.headers, headers)) {
     Promise.resolve(object.body.cancel?.()).catch(() => {})
     return new Response(null, { status: 304, headers })
   }
 
-  if (request.method === 'HEAD') {
+  if (isHead) {
     Promise.resolve(object.body.cancel?.()).catch(() => {})
     return new Response(null, { status: 200, headers })
   }
@@ -578,6 +811,35 @@ async function serveBucketFile(
   }
 
   return new Response(clientBody, { status: 200, headers })
+}
+
+function buildBucketFileHeaders(object, key, policy) {
+  const headers = new Headers()
+  headers.set(
+    'Content-Type',
+    object.httpMetadata?.contentType || guessContentType(key)
+  )
+  headers.set('Accept-Ranges', 'bytes')
+  if (object.size !== undefined && object.size !== null) {
+    headers.set('Content-Length', String(object.size))
+  }
+  if (object.httpEtag) {
+    headers.set('ETag', object.httpEtag)
+  }
+  if (object.httpMetadata?.contentDisposition) {
+    headers.set('Content-Disposition', object.httpMetadata.contentDisposition)
+  }
+  headers.set('Cache-Control', browserCacheControl(policy))
+  headers.set('Cloudflare-CDN-Cache-Control', edgeCacheControl(policy))
+  headers.set('X-Content-Type-Options', 'nosniff')
+  headers.set('X-Notion-Image-Proxy', PROXY_VERSION)
+  Object.entries(CORS_HEADERS).forEach(([name, value]) => {
+    headers.set(name, value)
+  })
+  headers.set('X-Notion-Image-Proxy-Origin-Cache', 'R2-FILE')
+  headers.set('X-Notion-Image-Proxy-Edge-Cache', 'MISS')
+  headers.set('Server-Timing', 'cache;desc="R2-FILE"')
+  return headers
 }
 
 function guessContentType(key) {
@@ -624,8 +886,8 @@ function validateUpstreamResponse(upstreamResponse, routeKind) {
   return { isValidAsset }
 }
 
-function createUpstreamUrl(url) {
-  const walineAsset = parseWalineEmojiProxyPath(url.pathname)
+function createUpstreamUrl(canonicalUrl) {
+  const walineAsset = parseWalineEmojiProxyPath(canonicalUrl.pathname)
   if (walineAsset) {
     return new URL(
       `/@waline/emojis@${walineAsset.version}/${walineAsset.pack}/${walineAsset.filename}`,
@@ -633,7 +895,10 @@ function createUpstreamUrl(url) {
     )
   }
 
-  const upstreamUrl = new URL(url.pathname + url.search, NOTION_ORIGIN)
+  const upstreamUrl = new URL(
+    canonicalUrl.pathname + canonicalUrl.search,
+    NOTION_ORIGIN
+  )
 
   // Query order does not change Notion's image result. Sorting it collapses
   // semantically identical URLs onto one cache entry on every Cloudflare plan.
@@ -672,8 +937,8 @@ function getCachePolicy(url, routeKind) {
 
   return {
     immutable,
-    edgeTtl: IMMUTABLE_EDGE_TTL,
-    browserTtl: IMMUTABLE_BROWSER_TTL,
+    edgeTtl: immutable ? IMMUTABLE_EDGE_TTL : MUTABLE_EDGE_TTL,
+    browserTtl: immutable ? IMMUTABLE_BROWSER_TTL : MUTABLE_BROWSER_TTL,
     staleWhileRevalidate: 60 * 60 * 24 * 7,
     staleIfError: 60 * 60 * 24 * 30
   }
