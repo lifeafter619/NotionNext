@@ -55,6 +55,21 @@ describe('theme dark mode storage', () => {
     expect(document.documentElement).toHaveClass('dark')
   })
 
+  it('does not rewrite an already-applied appearance on the document root', () => {
+    document.documentElement.classList.add('dark')
+    document.documentElement.style.colorScheme = 'dark'
+    const remove = jest.spyOn(document.documentElement.classList, 'remove')
+    const add = jest.spyOn(document.documentElement.classList, 'add')
+    const updateDarkMode = jest.fn()
+
+    initDarkMode(updateDarkMode, 'dark')
+
+    expect(remove).not.toHaveBeenCalled()
+    expect(add).not.toHaveBeenCalled()
+    expect(document.documentElement).toHaveClass('dark')
+    expect(document.documentElement.style.colorScheme).toBe('dark')
+  })
+
   it('stores explicit appearance mode names while accepting legacy booleans', () => {
     const setItem = jest.spyOn(Storage.prototype, 'setItem')
     saveDarkModeToLocalStorage(true)

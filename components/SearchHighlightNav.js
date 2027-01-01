@@ -39,9 +39,11 @@ function clearSearchHighlights() {
  * import SearchHighlightNav from '@/components/SearchHighlightNav'
  * <SearchHighlightNav />
  */
-export default function SearchHighlightNav() {
+export default function SearchHighlightNav({ initialKeyword = '' } = {}) {
   const router = useRouter()
-  const [eventKeyword, setEventKeyword] = useState('')
+  const [eventKeyword, setEventKeyword] = useState(() =>
+    normalizeKeyword(initialKeyword)
+  )
   const keyword =
     eventKeyword ||
     normalizeKeyword(router.query.keyword) ||

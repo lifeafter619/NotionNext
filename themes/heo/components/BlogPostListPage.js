@@ -1,7 +1,7 @@
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import CONFIG from '../config'
-import BlogPostCard from './BlogPostCard'
+import BlogPostCard, { hasVisiblePostCardCover } from './BlogPostCard'
 import BlogPostListEmpty from './BlogPostListEmpty'
 import PaginationNumber from './PaginationNumber'
 
@@ -23,6 +23,9 @@ const BlogPostListPage = ({
   const { NOTION_CONFIG } = useGlobal()
   const POSTS_PER_PAGE = siteConfig('POSTS_PER_PAGE', 12, NOTION_CONFIG)
   const safePosts = Array.isArray(posts) ? posts.filter(Boolean) : []
+  const priorityCoverIndex = prioritizeFirstCover
+    ? safePosts.findIndex(post => hasVisiblePostCardCover(post, siteInfo))
+    : -1
   const totalCount = Number.isFinite(Number(postCount))
     ? Number(postCount)
     : safePosts.length
@@ -43,7 +46,7 @@ const BlogPostListPage = ({
               key={post?.id || post?.slug || index}
               post={post}
               siteInfo={siteInfo}
-              prioritizeCover={prioritizeFirstCover}
+              prioritizeCover={index === priorityCoverIndex}
             />
           ))}
         </div>

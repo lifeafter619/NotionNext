@@ -37,6 +37,12 @@ export async function getStaticProps(req) {
   })
   delete props.allPages
   prunePagePropsForRoute(props, { route: 'tag-index' })
+  if (props.notice?.blockMap) {
+    const { compileStaticNoticeProps } = await import(
+      '@/lib/server/renderNotionArticleHtml'
+    )
+    compileStaticNoticeProps(props)
+  }
   return {
     props,
     revalidate: process.env.EXPORT

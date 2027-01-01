@@ -1,4 +1,5 @@
 import MyDocument, { darkModeScript } from '@/pages/_document'
+import BLOG from '@/blog.config'
 import { renderToStaticMarkup } from 'react-dom/server.node'
 
 jest.mock('next/document', () => {
@@ -38,21 +39,29 @@ describe('document dark mode bootstrap script', () => {
     expect(markup).toContain('<meta name="referrer" content="no-referrer"/>')
   })
 
-  it('does not preload the full Font Awesome solid font', () => {
+  it('preloads the local subset fonts used by the first layout', () => {
     const markup = renderToStaticMarkup(new MyDocument().render())
 
-    expect(markup).not.toContain('fa-solid-900.woff2')
+    expect(markup).toContain('fa-solid-900.woff2')
+    expect(markup).toContain('fa-regular-400.woff2')
+    expect(markup).toContain('fa-brands-400.woff2')
+    expect(markup).toContain('as="font" type="font/woff2"')
+    expect(markup).toMatch(/fa-solid-900\.woff2" fetchPriority="high"/)
+    expect(markup).toMatch(/fa-regular-400\.woff2" fetchPriority="high"/)
+    expect(markup).toMatch(/fa-brands-400\.woff2" fetchPriority="low"/)
+    expect(markup).toContain('crossorigin="anonymous"')
   })
 
-  it('activates Font Awesome only after the window load event', () => {
+  it('loads Font Awesome CSS without blocking the first layout', () => {
     const markup = renderToStaticMarkup(new MyDocument().render())
 
-    const activationScript = markup
-      .split('<script>')
-      .find(chunk => chunk.includes("getElementById('font-awesome-css')"))
-    expect(activationScript).toBeDefined()
-    expect(activationScript).toContain("addEventListener('load'")
-    expect(activationScript).not.toContain('requestAnimationFrame')
+    expect(markup).toContain(
+      `rel="preload" as="style" href="${BLOG.FONT_AWESOME}"`
+    )
+    expect(markup).toContain("getElementById('font-awesome-css')")
+    expect(markup).toContain(
+      `<noscript><link rel="stylesheet" href="${BLOG.FONT_AWESOME}"/></noscript>`
+    )
   })
 
   it('activates explicitly configured web fonts only after the window load event', () => {

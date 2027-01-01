@@ -331,8 +331,12 @@ const SEO = props => {
       {hasGoogleFontsUrl && (
         <link rel='dns-prefetch' href='//fonts.googleapis.com' />
       )}
-      <link rel='dns-prefetch' href='//www.google-analytics.com' />
-      <link rel='dns-prefetch' href='//www.googletagmanager.com' />
+      {siteConfig('ANALYTICS_GOOGLE_ID', null, NOTION_CONFIG) && (
+        <>
+          <link rel='dns-prefetch' href='//www.google-analytics.com' />
+          <link rel='dns-prefetch' href='//www.googletagmanager.com' />
+        </>
+      )}
       {hasGoogleFontsUrl && (
         <link
           rel='preconnect'

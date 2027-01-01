@@ -5,11 +5,10 @@ import { uuidToId } from 'notion-utils'
 import { useArticleToc } from './useArticleToc'
 import { scrollToHeoComment, cancelHeoCommentSettle } from './commentScroll'
 import { siteConfig } from '@/lib/config'
-import { findNotionHeadingById } from '@/lib/utils/notionHashScroll'
+import { createTocHeadingTracker } from './tocScrollSpy'
 import CONFIG from '../config'
 
 const DESKTOP_TOC_BREAKPOINT = 1280
-const ACTIVE_HEADING_VIEWPORT_OFFSET = 150
 const MAX_SIDEBAR_CATALOG_RETRIES = 30
 const MOBILE_DRAWER_DEFAULT_HEIGHT_VH = 58
 const MOBILE_DRAWER_MIN_HEIGHT_VH = 40
@@ -23,29 +22,6 @@ const MOBILE_ACTION_SCREEN_MARGIN = 16
 function shouldUseDesktopTocMode() {
   if (typeof window === 'undefined') return false
   return window.innerWidth >= DESKTOP_TOC_BREAKPOINT
-}
-
-function getActiveTocSectionId(toc) {
-  const tocIds = toc.map(tocItem => uuidToId(tocItem?.id || ''))
-  let activeSectionId = tocIds[0] || null
-
-  for (const id of tocIds) {
-    const heading = findNotionHeadingById(id)
-    if (!heading) continue
-    const rect = heading.getBoundingClientRect()
-    // 折叠 toggle 内的标题没有布局盒（rect 全为 0），top===0 会永久抢占
-    // “当前标题”，必须跳过
-    if (rect.width === 0 && rect.height === 0) continue
-
-    if (rect.top <= ACTIVE_HEADING_VIEWPORT_OFFSET) {
-      activeSectionId = id
-      continue
-    }
-
-    break
-  }
-
-  return activeSectionId
 }
 
 /**
@@ -197,16 +173,18 @@ export default function FloatTocButton(props) {
 
   // 折叠态不会挂载 Catalog，因此在父组件中持续追踪当前阅读标题。
   useEffect(() => {
-    if (!isDesktopTocMode || !hasToc) {
+    if (!isDesktopTocMode || !hasToc || !showOnDesktop || tocVisible) {
       setActiveSectionId(null)
       return
     }
 
+    const tocIds = toc.map(tocItem => uuidToId(tocItem?.id || ''))
+    const headingTracker = createTocHeadingTracker(tocIds)
     let frameId = null
     let framePending = false
 
     const syncActiveSection = () => {
-      const nextId = getActiveTocSectionId(toc)
+      const nextId = headingTracker.getActiveHeadingId() || tocIds[0] || null
       setActiveSectionId(currentId =>
         currentId === nextId ? currentId : nextId
       )
@@ -237,8 +215,9 @@ export default function FloatTocButton(props) {
       window.removeEventListener('scroll', scheduleActiveSectionSync)
       window.removeEventListener('resize', scheduleActiveSectionSync)
       if (frameId !== null) window.cancelAnimationFrame(frameId)
+      headingTracker.disconnect()
     }
-  }, [hasToc, isDesktopTocMode, toc])
+  }, [hasToc, isDesktopTocMode, showOnDesktop, toc, tocVisible])
 
   const toggleToc = () => {
     // 如果正在拖拽，不触发点击

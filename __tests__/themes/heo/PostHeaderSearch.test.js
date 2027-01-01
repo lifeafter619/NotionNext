@@ -35,14 +35,19 @@ jest.mock('@/lib/config', () => ({
   siteConfig: jest.fn(() => false)
 }))
 
-jest.mock('@/components/LazyImage', () => {
-  return function LazyImage({ priority, ...props }) {
-    if (!props.src) return null
-    return (
-      <img alt={props.alt || 'cover'} data-priority={priority} {...props} />
-    )
-  }
-})
+jest.mock('@/components/LazyImage', () => ({
+  __esModule: true,
+  default: ({ priority, fetchPriority, ...props }) =>
+    props.src ? (
+      <img
+        alt={props.alt || 'cover'}
+        data-priority={priority}
+        data-fetch-priority={fetchPriority}
+        {...props}
+      />
+    ) : null,
+  adjustImgSize: src => src
+}))
 
 jest.mock('@/components/NotionIcon', () => () => null)
 jest.mock('@/components/WordCount', () => () => null)
@@ -140,13 +145,12 @@ describe('heo PostHeader article search', () => {
     expect(mockSetOnLoading).toHaveBeenCalledWith(false)
   })
 
-  it('marks the article cover as a priority image for faster first paint', () => {
+  it('loads the blurred article cover eagerly at low priority so body LCP goes first', () => {
     render(<PostHeader post={post} siteInfo={{ pageCover: '/cover.jpg' }} />)
 
-    expect(screen.getByAltText('cover')).toHaveAttribute(
-      'data-priority',
-      'true'
-    )
+    const cover = screen.getByAltText('cover')
+    expect(cover).toHaveAttribute('loading', 'eager')
+    expect(cover).toHaveAttribute('data-fetch-priority', 'low')
   })
 
   it('uses the page background for the cover backdrop in dark mode', () => {

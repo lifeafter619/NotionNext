@@ -35,10 +35,16 @@ jest.mock('@/components/HeroIcons', () => ({
 jest.mock('@/components/LazyImage', () => {
   return function MockLazyImage({
     priority,
-    fetchPriority: _fetchPriority,
+    fetchPriority,
     ...props
   }) {
-    return <img data-priority={priority ? 'high' : 'normal'} {...props} />
+    return (
+      <img
+        data-priority={priority ? 'high' : 'normal'}
+        data-fetch-priority={fetchPriority}
+        {...props}
+      />
+    )
   }
 })
 
@@ -212,7 +218,7 @@ describe('heo Hero today card', () => {
     )
   })
 
-  it('transfers high priority to the first recommendation without today cover', () => {
+  it('keeps the first recommendation eager at low priority without today cover', () => {
     mockCoverEnable = false
     renderHero({
       latestPosts: [
@@ -228,7 +234,15 @@ describe('heo Hero today card', () => {
     expect(screen.queryByAltText('Today Card Cover')).not.toBeInTheDocument()
     expect(screen.getByAltText('First recommendation')).toHaveAttribute(
       'data-priority',
-      'high'
+      'normal'
+    )
+    expect(screen.getByAltText('First recommendation')).toHaveAttribute(
+      'data-fetch-priority',
+      'low'
+    )
+    expect(screen.getByAltText('First recommendation')).toHaveAttribute(
+      'loading',
+      'eager'
     )
   })
 })

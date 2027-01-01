@@ -96,4 +96,37 @@ describe('Comment lifecycle', () => {
     window.requestIdleCallback = realRIC
     jest.useRealTimers()
   })
+
+  it('waits until the reader approaches comments on long articles', () => {
+    const realRIC = window.requestIdleCallback
+    window.requestIdleCallback = jest.fn()
+
+    render(
+      <Comment
+        frontMatter={{
+          id: 'post-long',
+          blockMap: { __compact_block_ids: Array(300).fill('block') }
+        }}
+      />
+    )
+
+    act(() => {
+      window.dispatchEvent(new Event('load'))
+    })
+    expect(window.requestIdleCallback).not.toHaveBeenCalled()
+    expect(
+      screen.queryByTestId('mock-comment-provider')
+    ).not.toBeInTheDocument()
+
+    act(() => {
+      observerInstances[0].callback([
+        { isIntersecting: true, target: document.getElementById('comment') }
+      ])
+    })
+    expect(screen.getByTestId('mock-comment-provider')).toBeInTheDocument()
+
+    if (realRIC) window.requestIdleCallback = realRIC
+    else delete window.requestIdleCallback
+  })
+
 })

@@ -402,8 +402,9 @@ describe('fetchGlobalAllData cache sanitization', () => {
       locale: 'zh-CN'
     })
 
-    expect(result.post.blockMap.__compact_block_ids).toEqual([
-      postId,
+    expect(result.post.blockMap.__compact_block_ids).toHaveLength(5)
+    expect(result.post.blockMap.__compact_block_ids[0]).toMatch(/^~/)
+    expect(result.post.blockMap.__compact_block_ids.slice(1)).toEqual([
       'child-1',
       'ref-1',
       'source-1',
@@ -555,6 +556,9 @@ describe('fetchGlobalAllData cache sanitization', () => {
       props.prev = navPost
       props.next = navPost
       props.recommendPosts = [navPost]
+      props.post.toc = [
+        { id: 'heading-1', type: 'header', text: 'Heading', indentLevel: 0 }
+      ]
     })
 
     const result = await resolvePostProps({
@@ -595,5 +599,69 @@ describe('fetchGlobalAllData cache sanitization', () => {
     ])
     expect(result.prev.pageCoverThumbnail).toBe(heavyCover)
     expect(result.next.pageCoverThumbnail).toBe(heavyCover)
+    expect(result.post.toc).toEqual([
+      { id: 'heading-1', text: 'Heading', indentLevel: 0 }
+    ])
+  })
+
+  it('keeps the compact server TOC for long article payloads', async () => {
+    const postId = '12345678-1234-1234-1234-123456789abc'
+    const block = Object.fromEntries(
+      Array.from({ length: 300 }, (_, index) => {
+        const id = index === 0 ? postId : `block-${index}`
+        return [
+          id,
+          {
+            value: {
+              id,
+              type: index === 0 ? 'page' : 'paragraph',
+              parent_id: index === 0 ? 'workspace' : postId,
+              content: []
+            }
+          }
+        ]
+      })
+    )
+
+    getOrSetDataWithCache.mockResolvedValue({
+      NOTION_CONFIG: { THEME: 'heo' },
+      siteInfo: {},
+      notice: null,
+      allPages: [
+        {
+          id: postId,
+          title: 'Post',
+          type: 'Post',
+          status: 'Published',
+          slug: 'article/post',
+          href: '/article/post'
+        }
+      ],
+      allMembers: [],
+      allEvents: [],
+      allNavPages: [],
+      allLinkPages: [],
+      latestPosts: [],
+      tagOptions: [],
+      categoryOptions: [],
+      customNav: [],
+      customMenu: [],
+      postCount: 1
+    })
+    fetchNotionPageBlocks.mockResolvedValue({ block })
+    processPostData.mockImplementationOnce(props => {
+      props.post.toc = [{ id: 'heading-1', text: 'Heading', indentLevel: 0 }]
+    })
+
+    const result = await resolvePostProps({
+      prefix: 'article',
+      slug: 'post',
+      locale: 'zh-CN'
+    })
+
+    expect(result.post.blockMap.__compact_block_ids).toHaveLength(300)
+    expect(result.post.toc).toEqual([
+      { id: 'heading-1', text: 'Heading', indentLevel: 0 }
+    ])
   })
 })

@@ -16,12 +16,17 @@ jest.mock('@/lib/global', () => ({
 }))
 
 jest.mock('@/themes/heo/components/BlogPostCard', () => {
-  return function BlogPostCard({ index, post, prioritizeCover }) {
-    return (
-      <article
-        data-testid='post-card'
-        data-prioritize={String(prioritizeCover)}>{`${index}:${post.title}`}</article>
-    )
+  return {
+    __esModule: true,
+    hasVisiblePostCardCover: post => Boolean(post?.pageCoverThumbnail),
+    default: function BlogPostCard({ index, post, prioritizeCover }) {
+      return (
+        <article
+          data-testid='post-card'
+          data-index={index}
+          data-prioritize={String(prioritizeCover)}>{`${index}:${post.title}`}</article>
+      )
+    }
   }
 })
 
@@ -55,10 +60,41 @@ describe('heo BlogPostListPage', () => {
     expect(posts.indexOf).not.toHaveBeenCalled()
   })
 
-  it('passes homepage cover priority through to every card', () => {
+  it('prioritizes the first visible cover by default', () => {
     render(
       <BlogPostListPage
-        posts={[{ id: 'post-1', title: 'Post 1' }]}
+        posts={[
+          { id: 'post-1', title: 'Post 1' },
+          {
+            id: 'post-2',
+            title: 'Post 2',
+            pageCoverThumbnail: 'https://example.com/cover.jpg'
+          },
+          {
+            id: 'post-3',
+            title: 'Post 3',
+            pageCoverThumbnail: 'https://example.com/cover-3.jpg'
+          }
+        ]}
+        postCount={3}
+      />
+    )
+
+    expect(
+      screen.getAllByTestId('post-card').map(node => node.dataset.prioritize)
+    ).toEqual(['false', 'true', 'false'])
+  })
+
+  it('keeps cover priority disabled when requested', () => {
+    render(
+      <BlogPostListPage
+        posts={[
+          {
+            id: 'post-1',
+            title: 'Post 1',
+            pageCoverThumbnail: 'https://example.com/cover.jpg'
+          }
+        ]}
         postCount={1}
         prioritizeFirstCover={false}
       />

@@ -85,6 +85,12 @@ export async function getStaticProps({ locale }) {
     delete props.posts
   }
   prunePagePropsForRoute(props, { route: 'archive' })
+  if (props.notice?.blockMap) {
+    const { compileStaticNoticeProps } = await import(
+      '@/lib/server/renderNotionArticleHtml'
+    )
+    compileStaticNoticeProps(props)
+  }
 
   return {
     props,

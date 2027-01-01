@@ -1,10 +1,6 @@
 import '@/styles/globals.css'
 import '@/styles/utility-patterns.css'
-import 'react-notion-x/src/styles.css'
-import '@/styles/notion.css'
-import '@/styles/prism-code.css'
 
-import useAdjustStyle from '@/hooks/useAdjustStyle'
 import { GlobalContextProvider } from '@/lib/global'
 import { ImageViewerProvider } from '@/lib/ImageViewerContext'
 import { getBaseLayoutByTheme, resolveActiveTheme } from '@/themes/theme'
@@ -51,9 +47,12 @@ const AppErrorBoundary = ErrorHandler.createErrorBoundary(
   </div>
 )
 
-const MyApp = ({ Component, pageProps }) => {
-  useAdjustStyle()
+const isPwaEnabled = notionConfig => {
+  const value = notionConfig?.PWA_ENABLE ?? BLOG.PWA_ENABLE
+  return value === true || value === 'true'
+}
 
+const MyApp = ({ Component, pageProps }) => {
   const router = useRouter()
   const notionTheme = pageProps?.NOTION_CONFIG?.THEME
   const theme = useMemo(
@@ -66,6 +65,7 @@ const MyApp = ({ Component, pageProps }) => {
     [router.asPath, pageProps?.NOTION_CONFIG]
   )
   const BaseLayout = useMemo(() => getBaseLayoutByTheme(theme), [theme])
+  const showPwaInstaller = isPwaEnabled(pageProps?.NOTION_CONFIG)
 
   useEffect(() => {
     if (process.env.NODE_ENV !== 'development') return
@@ -83,7 +83,9 @@ const MyApp = ({ Component, pageProps }) => {
             <SEO {...pageProps} />
             <Component {...pageProps} />
           </BaseLayout>
-          <PWAInstaller NOTION_CONFIG={pageProps?.NOTION_CONFIG} />
+          {showPwaInstaller && (
+            <PWAInstaller NOTION_CONFIG={pageProps?.NOTION_CONFIG} />
+          )}
         </ImageViewerProvider>
       </GlobalContextProvider>
     </AppErrorBoundary>

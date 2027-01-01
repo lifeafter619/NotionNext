@@ -18,11 +18,13 @@ jest.mock('@/lib/config', () => ({
 
 jest.mock('@/components/LazyImage', () => {
   return function LazyImage({ priority, ...props }) {
+    const { mobileMaxWidth, ...imgProps } = props
     return (
       <img
-        alt={props.alt || 'cover'}
+        alt={imgProps.alt || 'cover'}
         data-priority={priority ? 'high' : 'normal'}
-        {...props}
+        data-mobile-max-width={mobileMaxWidth}
+        {...imgProps}
       />
     )
   }
@@ -115,11 +117,15 @@ describe('heo post cover fallback', () => {
       'sizes',
       '(min-width: 720px) 42vw, calc(100vw - 2.5rem)'
     )
+    expect(getByAltText('Post title')).toHaveAttribute(
+      'data-mobile-max-width',
+      '480'
+    )
   })
 
   it('loads the first two covers eagerly; only the first is high priority', () => {
     // 首屏前两张卡片封面立即并行加载（loading=eager，浏览器原生调度），
-    // 但只有第 0 张走 fetchpriority=high，避免抢占 LCP 的优先级。
+    // 但只有第 0 张走 fetchPriority=high，避免抢占 LCP 的优先级。
     const firstPost = {
       ...createPost(),
       pageCoverThumbnail: '/first-cover.jpg'
@@ -136,16 +142,19 @@ describe('heo post cover fallback', () => {
       <BlogPostCard index={0} post={firstPost} siteInfo={siteInfo} />
     )
 
-    expect(getByAltText('Post title')).toHaveAttribute('data-priority', 'high')
+    expect(getByAltText('Post title')).toHaveAttribute('fetchpriority', 'high')
     expect(getByAltText('Post title')).toHaveAttribute('loading', 'eager')
 
-    rerender(<BlogPostCard index={1} post={secondPost} siteInfo={siteInfo} />)
-
-    expect(getByAltText('Second post')).toHaveAttribute(
-      'data-priority',
-      'normal'
+    rerender(
+      <BlogPostCard
+        index={1}
+        post={secondPost}
+        siteInfo={siteInfo}
+        prioritizeCover={false}
+      />
     )
-    // 第二张卡片封面也在首屏内，立即并行加载，但不是高优先级
+
+    expect(getByAltText('Second post')).not.toHaveAttribute('fetchpriority')
     expect(getByAltText('Second post')).toHaveAttribute('loading', 'eager')
   })
 

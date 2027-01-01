@@ -6,6 +6,12 @@ import SmartLink from './HeoLink'
 import CONFIG from '../config'
 import TagItemMini from './TagItemMini'
 
+const OFFSCREEN_CARD_STYLE = {
+  contentVisibility: 'auto',
+  containIntrinsicSize: 'auto 400px',
+  contain: 'layout style'
+}
+
 /**
  * 卡片封面的渲染预设（宽高与 sizes）。
  * BlogPostListScroll 预热后续分页封面时也使用同一预设，
@@ -24,6 +30,23 @@ export function getPostCardCoverPreset(twoCols) {
         height: 220,
         sizes: '(min-width: 720px) 42vw, calc(100vw - 2.5rem)'
       }
+}
+
+export function hasVisiblePostCardCover(post, siteInfo) {
+  const showPreview =
+    siteConfig('HEO_POST_LIST_PREVIEW', null, CONFIG) && post?.blockMap
+  const fallbackPageCover =
+    post &&
+    !post.pageCoverThumbnail &&
+    siteConfig('HEO_POST_LIST_COVER_DEFAULT', null, CONFIG)
+      ? siteInfo?.pageCover
+      : null
+
+  return Boolean(
+    siteConfig('HEO_POST_LIST_COVER', null, CONFIG) &&
+      (post?.pageCoverThumbnail || fallbackPageCover) &&
+      !showPreview
+  )
 }
 
 function getPostHref(post) {
@@ -106,6 +129,7 @@ const BlogPostCard = ({
 
   return (
     <article
+      style={index >= 2 ? OFFSCREEN_CARD_STYLE : undefined}
       className={`${COVER_HOVER_ENLARGE ? 'hover:transition-all duration-150' : ''}`}>
       <div data-wow-delay='.2s' className={containerClass}>
         {/* 图片封面 */}
@@ -124,15 +148,16 @@ const BlogPostCard = ({
               ' block w-full md:w-5/12 overflow-hidden cursor-pointer select-none'
             }>
             <LazyImage
-              priority={
-                prioritizeCover && index === 0 && Boolean(pageCoverThumbnail)
+              fetchPriority={
+                prioritizeCover && pageCoverThumbnail ? 'high' : undefined
               }
               // 首屏前两张卡片封面立即并行加载（浏览器原生 eager 调度，自带并发上限）；
-              // 仍只有第 0 张走 <link rel=preload> + fetchpriority=high，不抢占 LCP 优先级。
-              loading={index < 2 ? 'eager' : undefined}
+              // 首屏前两张实际有封面的卡片立即加载，避免未优先的 LCP 候选被延后。
+              loading={index < 2 || prioritizeCover ? 'eager' : undefined}
               width={coverPreset.width}
               height={coverPreset.height}
               sizes={coverPreset.sizes}
+              mobileMaxWidth={480}
               src={pageCoverThumbnail}
               alt={title}
               className={`h-full w-full object-contain object-center ${COVER_HOVER_ENLARGE ? 'group-hover:scale-105' : ''} group-hover:brightness-75 transition-all duration-500 ease-in-out`} //完整显示原图比例，不被裁剪

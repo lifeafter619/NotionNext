@@ -8,6 +8,8 @@ const projectFile = (...segments) =>
 const notionCss = projectFile('styles', 'notion.css')
 const notionStyles = postcss.parse(notionCss)
 const appSource = projectFile('pages', '_app.js')
+const notionPageSource = projectFile('components', 'NotionPage.js')
+const notionPageStylesSource = projectFile('components', 'NotionPageStyles.js')
 const endspaceStyles = projectFile('themes', 'endspace', 'style.js')
 const claudeStyles = projectFile('themes', 'claude', 'style.js')
 
@@ -55,16 +57,13 @@ function getFinalDeclarationNode(selector, property) {
 }
 
 describe('Notion color support', () => {
-  it('loads project overrides after the react-notion-x base stylesheet', () => {
-    const baseStylesIndex = appSource.indexOf(
-      "import 'react-notion-x/src/styles.css'"
+  it('loads the base stylesheet with the article renderer only', () => {
+    expect(appSource).not.toContain("import '@/styles/notion.css'")
+    expect(appSource).not.toContain("react-notion-x/src/styles.css")
+    expect(notionPageStylesSource).toContain('/css/notion-article.css')
+    expect(notionPageSource).toContain(
+      "() => import('@/components/NotionPageStyles')"
     )
-    const projectOverridesIndex = appSource.indexOf(
-      "import '@/styles/notion.css'"
-    )
-
-    expect(baseStylesIndex).toBeGreaterThanOrEqual(0)
-    expect(projectOverridesIndex).toBeGreaterThan(baseStylesIndex)
   })
 
   it.each(foregroundColors)(

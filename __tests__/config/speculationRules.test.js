@@ -26,16 +26,35 @@ describe('Speculative loading rules', () => {
     const rules = JSON.parse(fs.readFileSync(rulesPath, 'utf8'))
 
     expect(rules).toEqual({
+      prerender: [
+        {
+          source: 'document',
+          where: {
+            and: [
+              {
+                href_matches: [
+                  '/*article/*',
+                  '/*/article/*',
+                  '/category/*',
+                  '/tag/*'
+                ]
+              },
+              { not: { href_matches: ['/article', '/api/*'] } }
+            ]
+          },
+          eagerness: 'moderate'
+        }
+      ],
       prefetch: [
         {
           source: 'document',
           where: {
             and: [
-              { href_matches: ['/*article/*', '/*/article/*'] },
-              { not: { href_matches: '/article' } }
+              { href_matches: '/*' },
+              { not: { href_matches: ['/api/*', '/rss/*'] } }
             ]
           },
-          eagerness: 'moderate'
+          eagerness: 'conservative'
         }
       ]
     })

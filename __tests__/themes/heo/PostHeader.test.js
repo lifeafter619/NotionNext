@@ -15,7 +15,10 @@ jest.mock('@/lib/global', () => ({
 
 jest.mock('@/components/LazyImage', () => ({
   __esModule: true,
-  default: () => <span data-testid='lazy-image' />
+  default: ({ width, height }) => (
+    <span data-testid='lazy-image' data-width={width} data-height={height} />
+  ),
+  adjustImgSize: () => 'https://img-proxy.example.test/cover.webp'
 }))
 
 jest.mock('@/components/NotionIcon', () => ({
@@ -75,5 +78,29 @@ describe('heo PostHeader password metadata', () => {
 
     expect(html).toContain('data-testid="word-count"')
     expect(html).toContain('0/1')
+  })
+
+  it('preconnects to the optimized cover origin during server rendering', () => {
+    const html = renderToStaticMarkup(
+      <PostHeader
+        post={{ ...post, pageCover: 'https://images.example.test/cover.webp' }}
+        siteInfo={{}}
+      />
+    )
+
+    expect(html).toContain('rel="preconnect"')
+    expect(html).toContain('href="https://img-proxy.example.test"')
+  })
+
+  it('uses a small source for the blurred article cover', () => {
+    const html = renderToStaticMarkup(
+      <PostHeader
+        post={{ ...post, pageCover: 'https://images.example.test/cover.webp' }}
+        siteInfo={{}}
+      />
+    )
+
+    expect(html).toContain('data-width="240"')
+    expect(html).toContain('data-height="135"')
   })
 })

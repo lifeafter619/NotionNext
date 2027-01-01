@@ -57,6 +57,12 @@ export async function getStaticProps({ params: { category, page }, locale }) {
 
   props = { ...props, category, page: pageNumber }
   prunePagePropsForRoute(props, { route: 'category' })
+  if (props.notice?.blockMap) {
+    const { compileStaticNoticeProps } = await import(
+      '@/lib/server/renderNotionArticleHtml'
+    )
+    compileStaticNoticeProps(props)
+  }
 
   return {
     props,

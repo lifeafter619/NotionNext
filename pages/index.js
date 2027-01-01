@@ -191,6 +191,12 @@ export async function getStaticProps(req) {
   if (theme === 'heo') {
     slimHeoIndexProps(props)
   }
+  if (props.notice?.blockMap) {
+    const { compileStaticNoticeProps } = await import(
+      '@/lib/server/renderNotionArticleHtml'
+    )
+    compileStaticNoticeProps(props)
+  }
   delete props.allPages
   prunePagePropsForRoute(props, { route: 'index', theme })
 

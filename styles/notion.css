@@ -168,6 +168,27 @@
   flex-direction: column;
 }
 
+/* Chunked offscreen containment for long static Notion articles:
+   Blink skips style, layout, and paint for entire ~36-block subtrees
+   instead of tracking 1,500+ individual leaf boxes. */
+.notion > .notion-section-chunk {
+  width: 100%;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1800px;
+}
+
+.notion > .notion-section-chunk > * {
+  padding: 3px 0;
+}
+
+#notion-article .notion-code {
+  contain: layout style;
+}
+
 @media (min-width: 1300px) and (min-height: 300px) {
   .notion-page-content-has-aside {
     display: flex;
@@ -192,59 +213,8 @@
   align-items: flex-start;
 }
 
-/* shortcut: fixed type estimates cannot predict each block's length, recalibrate if measured page-height drift grows. */
-#notion-article.notion-article--long > .notion-page > :not(.notion-viewport) {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 160px;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-text {
-  contain-intrinsic-size: auto 110px;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-code {
-  contain-intrinsic-size: auto 260px;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-code-placeholder {
-  color: transparent;
-  user-select: none;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-h {
-  contain-intrinsic-size: auto 44px;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-list {
-  contain-intrinsic-size: auto 95px;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-asset-wrapper {
-  contain-intrinsic-size: auto 190px;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-quote {
-  contain-intrinsic-size: auto 205px;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-hr {
-  contain-intrinsic-size: auto 1px;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-simple-table {
-  contain-intrinsic-size: auto 600px;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-equation-placeholder {
-  contain-intrinsic-size: auto 40px;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-equation {
-  contain-intrinsic-size: auto 96px;
-}
-
-#notion-article.notion-article--long > .notion-page > .notion-callout {
-  contain-intrinsic-size: auto 210px;
+.notion-callout-text figure.notion-asset-wrapper.notion-asset-wrapper-image > div {
+  max-width: 100% !important;
 }
 
 .notion-aside {
@@ -1601,11 +1571,13 @@ code[class*='language-'] {
 /* Reserve a small, accessible slot before deferred KaTeX mounts. */
 .notion-equation-placeholder {
   display: inline-block;
-  width: 1em;
+  width: auto;
+  min-width: 1em;
   min-height: 1.6em;
   max-width: 100%;
-  overflow: hidden;
+  overflow-x: auto;
   vertical-align: middle;
+  white-space: nowrap;
 }
 
 .notion-equation-placeholder.notion-equation-block {

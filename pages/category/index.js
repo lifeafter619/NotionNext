@@ -28,6 +28,12 @@ export async function getStaticProps({ locale }) {
   )
   delete props.allPages
   prunePagePropsForRoute(props, { route: 'category-index' })
+  if (props.notice?.blockMap) {
+    const { compileStaticNoticeProps } = await import(
+      '@/lib/server/renderNotionArticleHtml'
+    )
+    compileStaticNoticeProps(props)
+  }
   return {
     props,
     revalidate: process.env.EXPORT

@@ -10,6 +10,7 @@ import {
   THEME_BASE_LOADERS,
   THEME_CONFIG_LOADERS,
   THEME_INDEX_LOADERS,
+  THEME_LAYOUT_LOADERS,
   THEME_PAGE_LOADERS,
   getResolvedThemeConfigSync,
   setResolvedThemeConfig
@@ -169,6 +170,9 @@ export const useLayoutByTheme = ({ layoutName, theme, notionConfig }) => {
     fallbackTheme: theme
   })
 
+  if (THEME_LAYOUT_LOADERS[resolvedTheme]?.[layoutName]) {
+    return THEME_LAYOUT_LOADERS[resolvedTheme][layoutName]
+  }
   if (layoutName === 'LayoutIndex' && THEME_INDEX_LOADERS[resolvedTheme]) {
     return THEME_INDEX_LOADERS[resolvedTheme]
   }
@@ -224,9 +228,19 @@ const applyResolvedDarkMode = (isDarkMode, updateDarkMode) => {
   const htmlElement = document.documentElement
   if (htmlElement) {
     const mode = resolved ? 'dark' : 'light'
-    htmlElement.classList.remove('dark', 'light')
-    htmlElement.classList.add(mode)
-    htmlElement.style.colorScheme = mode
+    const oppositeMode = resolved ? 'light' : 'dark'
+    if (
+      !htmlElement.classList.contains(mode) ||
+      htmlElement.classList.contains(oppositeMode)
+    ) {
+      htmlElement.classList.remove(oppositeMode)
+      if (!htmlElement.classList.contains(mode)) {
+        htmlElement.classList.add(mode)
+      }
+    }
+    if (htmlElement.style.colorScheme !== mode) {
+      htmlElement.style.colorScheme = mode
+    }
   }
   return resolved
 }

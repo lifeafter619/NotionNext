@@ -60,6 +60,14 @@ function runPatchPackage() {
   return result.status ?? 1
 }
 
+function invalidateNextWebpackCache() {
+  const cacheDir = path.join(PROJECT_ROOT, '.next', 'cache', 'webpack')
+  if (!fs.existsSync(cacheDir)) return
+
+  fs.rmSync(cacheDir, { recursive: true, force: true })
+  log('cleared Next.js webpack cache after applying dependency patches')
+}
+
 /** 从 patches 目录解析 { 包名: { version, patchPath, files[] }[] } */
 function parsePatches() {
   const map = new Map()
@@ -331,6 +339,7 @@ async function restorePristineFiles(pkgName, version, files) {
 async function main() {
   log('applying patches…')
   if (runPatchPackage() === 0) {
+    invalidateNextWebpackCache()
     log('all patches applied successfully.')
     return
   }
@@ -346,9 +355,12 @@ async function main() {
   }
 
   if (runPatchPackage() === 0) {
+    invalidateNextWebpackCache()
     log('all patches applied successfully after reset.')
     return
   }
+
+  invalidateNextWebpackCache()
 
   // 仍然失败：打印诊断，但不中断构建——补丁是增强性的，失败只会退回 npm
   // 原始包行为。注意 uuidToId 空值保护等会丢失，相关功能需关注。

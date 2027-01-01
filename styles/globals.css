@@ -36,6 +36,9 @@
 html {
   overflow-x: hidden;
   color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 html.dark,
@@ -58,95 +61,25 @@ html[data-theme='dark'] body {
   flex-direction: column;
 }
 
-.sticky-nav {
-  position: sticky;
-  z-index: 10;
-  top: -1px;
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-  transition: all 0.5s cubic-bezier(0.4, 0, 0, 1);
-  border-bottom-color: transparent;
-}
-
-.sticky-nav-full {
-  @apply border-b border-opacity-50 border-gray-200 dark:border-gray-600 dark:border-opacity-50;
-}
-
-.header-name {
-  overflow: hidden;
-}
-
-.sticky-nav-full .nav {
-  @apply text-gray-600 dark:text-gray-300;
-}
-
 nav {
   flex-wrap: wrap;
   line-height: 1.5em;
 }
 
-.article-tags::-webkit-scrollbar {
-  width: 0 !important;
-}
-
+.article-tags::-webkit-scrollbar,
 .tag-container ul::-webkit-scrollbar {
   width: 0 !important;
 }
 
 .tag-container ul {
   -ms-overflow-style: none;
-  overflow: -moz-scrollbars-none;
-  -moz-user-select: none;
-  -webkit-user-select: none;
-  -ms-user-select: none;
-  -khtml-user-select: none;
   user-select: none;
-}
-
-@media (min-width: 768px) {
-  .sticky-nav-full {
-    @apply max-w-full border-b border-opacity-50 border-gray-200 dark:border-gray-600 dark:border-opacity-50;
-  }
-  .header-name {
-    display: block;
-    transition: all 0.5s cubic-bezier(0.4, 0, 0, 1);
-  }
-  .sticky-nav-full .header-name {
-    @apply dark:text-gray-300 text-gray-600;
-  }
-}
-
-@supports not (backdrop-filter: none) {
-  .sticky-nav {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    @apply bg-day dark:bg-gray-800;
-  }
-}
-
-.shadow-card {
-  box-shadow:
-    rgba(0, 0, 0, 0.07) 0px 1px 2px,
-    rgba(0, 0, 0, 0.07) 0px 2px 4px,
-    rgba(0, 0, 0, 0.07) 0px 4px 8px,
-    rgba(0, 0, 0, 0.07) 0px 8px 16px,
-    rgba(0, 0, 0, 0.07) 0px 16px 32px,
-    rgba(0, 0, 0, 0.07) 0px 32px 64px;
-}
-
-.gt-meta {
-  @apply dark:text-gray-300;
-}
-
-#waifu {
-  @apply right-auto left-0 hidden lg:block z-10 !important;
 }
 
 /* 隐藏滚动条 */
 .scroll-hidden {
   -ms-overflow-style: none;
-  overflow: -moz-scrollbars-none;
-  scrollbar-width: none; /* firefox */
+  scrollbar-width: none;
 }
 
 .scroll-hidden::-webkit-scrollbar {
@@ -160,24 +93,11 @@ nav {
   backdrop-filter: blur(10px);
 }
 
-.medium-zoom-overlay {
-  background: none !important;
-  /* background: rgba(0, 0, 0, 0.01) none repeat scroll 0% 0% !important; */
-}
-
 .shadow-text {
   text-shadow: 0.1em 0.1em 0.2em black;
 }
 
 .notion-code-copy-button > svg {
-  pointer-events: none;
-}
-
-.fireworks {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 1000;
   pointer-events: none;
 }
 
@@ -208,160 +128,26 @@ nav {
   margin: -0.125em 0.25em;
 }
 
-/* twikoo 评论区超链接样式 */
-.tk-main a {
-  @apply text-blue-700;
-}
-
-/* twikoo 内置的 element-ui 加载样式 */
-.el-loading-spinner {
-  @apply flex justify-center items-center;
-}
-
-/* Webmention style */
-.webmention-block {
-  background: rgba(0, 116, 222, 0.2);
-  padding: 1rem 2rem;
-  border-radius: 5px;
-}
-
-.webmention-header {
-  font-style: italic;
-  font-weight: 700;
-  font-size: 16px;
-  margin-bottom: 0.5rem;
-}
-
-.webmention-block-intro a {
-  color: #0000ee;
-  text-decoration: underline;
-}
-
-.webmention {
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid rgba(0, 0, 0, 0.2);
-}
-
-.webmention-counts {
-  padding: 16px 0;
-  font-weight: bold;
-}
-
-.webmention-counts .count {
-  font-weight: bold;
-  margin-right: 0.2rem;
-}
-
-/* .webmention-counts .counts > span {
-  margin-right: .8rem;
-} */
-.webmention-counts .counts > span:not(:last-child):after {
-  content: ' • ';
-}
-
-a.avatar-wrapper {
-  display: inline-block;
-  width: 50px;
-  height: 50px;
-  position: relative;
-}
-
-.webmention-avatars .avatar-wrapper {
-  margin-right: -8px;
-}
-
-.avatar {
-  border-radius: 50%;
-  margin: 0;
-  border: 3px solid rgba(0, 116, 222, 0.5);
-}
-
-.replies {
-  margin: 0;
-  padding: 0;
-}
-
-.reply {
-  list-style: none;
-  display: flex;
-  position: relative;
-  padding: 0;
-  align-items: flex-start;
-  margin-top: 0.6rem;
-}
-
-.reply p {
-  margin: 0;
-}
-
-.reply .text {
-  margin-left: 1rem;
-  font-size: 14px;
-}
-
-.reply-author-name {
-  font-weight: 500;
-}
-
 .forbid-copy {
   user-select: none;
   -webkit-user-select: none;
   -ms-user-select: none;
 }
 
-.writing-vertical {
-  writing-mode: vertical-rl; /* 竖向排列从右向左 */
-  text-orientation: upright; /* 文字方向正常 */
-}
-
-/* Chatbase 在移动端禁止遮挡 */
-@media (max-width: 700px) {
-  button#chatbase-bubble-button {
-    margin-bottom: calc(42px + env(safe-area-inset-bottom, 0px));
-    margin-right: calc(20px + env(safe-area-inset-right, 0px));
-  }
-}
-
 img {
   display: unset;
 }
 
-.adsbygoogle {
-  overflow: hidden;
-}
-
-/* 静态占位色：不再做 shimmer 扫光动画。background-position 动画无法合成，
-   整页几十张懒加载占位图同时逐帧重绘，是 Lighthouse“非合成动画”的最大来源 */
 .lazy-image-placeholder {
   background: #f2f2f2;
 }
 
-/* 暗色模式下占位遮罩使用接近卡片背景的深色，避免亮块闪烁影响阅读 */
 .dark .lazy-image-placeholder {
   background: #1e1e1e;
 }
 
-/* 字体显示优化 */
 @font-face {
   font-display: swap;
-}
-
-/* 平滑过渡动画优化 */
-.smooth-transition {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* 卡片悬停效果增强 */
-.card-hover-effect {
-  transition:
-    transform 0.2s ease-out,
-    box-shadow 0.2s ease-out;
-}
-
-.card-hover-effect:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -377,37 +163,4 @@ img {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* 按钮点击波纹效果 */
-.btn-ripple {
-  position: relative;
-  overflow: hidden;
-}
-
-.btn-ripple::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-  background: rgba(255, 255, 255, 0.3);
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  transition:
-    width 0.3s ease-out,
-    height 0.3s ease-out;
-}
-
-.btn-ripple:active::after {
-  width: 200%;
-  height: 200%;
-}
-
-/* 优化页面加载时的闪烁 */
-html {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
 }

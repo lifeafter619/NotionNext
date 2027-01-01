@@ -6,7 +6,19 @@ jest.mock('next/router', () => ({
   useRouter: () => ({ route: '/' })
 }))
 
-jest.mock('next/dynamic', () => () => () => null)
+jest.mock('next/dynamic', () => {
+  const React = require('react')
+  return loader => {
+    const source = loader.toString()
+    if (source.includes('components/Hero')) {
+      return props => {
+        const mod = require('@/themes/heo/components/Hero')
+        return React.createElement(mod.default || mod, props)
+      }
+    }
+    return () => null
+  }
+})
 
 jest.mock('@/lib/config', () => ({
   siteConfig: jest.fn((key, defaultValue) =>

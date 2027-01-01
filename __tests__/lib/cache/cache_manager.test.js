@@ -4,11 +4,12 @@
 
 const originalLifecycleEvent = process.env.npm_lifecycle_event
 
-async function loadBuildCacheManager() {
+async function loadBuildCacheManager(cacheGeneration = '0') {
   const existingExitListeners = new Set(process.listeners('exit'))
+  const cachedValues = new Map()
   const emptyCache = {
-    getCache: jest.fn(async () => null),
-    setCache: jest.fn(async () => {}),
+    getCache: jest.fn(async key => cachedValues.get(key) ?? null),
+    setCache: jest.fn(async (key, value) => cachedValues.set(key, value)),
     delCache: jest.fn(async () => {})
   }
 
@@ -36,6 +37,10 @@ async function loadBuildCacheManager() {
   jest.doMock('@/lib/cache/file_lock', () => ({
     withFileLock: jest.fn(async (_key, fn) => fn())
   }))
+  jest.doMock('@/lib/cache/invalidation', () => ({
+    getCacheGeneration: jest.fn(async () => cacheGeneration),
+    rotateCacheGeneration: jest.fn(async () => cacheGeneration)
+  }))
 
   const cacheManager = await import('@/lib/cache/cache_manager')
   const cleanup = () => {
@@ -44,7 +49,7 @@ async function loadBuildCacheManager() {
       .filter(listener => !existingExitListeners.has(listener))
       .forEach(listener => process.off('exit', listener))
   }
-  return { ...cacheManager, cleanup }
+  return { ...cacheManager, cachedValues, cleanup }
 }
 
 describe('cache manager build failures', () => {
@@ -76,6 +81,62 @@ describe('cache manager build failures', () => {
       expect(unhandled).not.toHaveBeenCalled()
     } finally {
       process.off('unhandledRejection', unhandled)
+      cleanup()
+    }
+  })
+
+  it('reuses a legacy versioned page block cache before generation rotation', async () => {
+    const { getOrSetDataWithCache, cachedValues, cleanup } =
+      await loadBuildCacheManager()
+    const key = 'page_block_post-id_1768628892041'
+    const cachedPage = { block: { cached: true } }
+    cachedValues.set(key, cachedPage)
+    const fetchPage = jest.fn(async () => ({ block: { fetched: true } }))
+
+    try {
+      await expect(getOrSetDataWithCache(key, fetchPage)).resolves.toBe(
+        cachedPage
+      )
+      expect(fetchPage).not.toHaveBeenCalled()
+      expect(cachedValues.get(`0:${key}`)).toBe(cachedPage)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('keeps the unversioned site page cache fresh', async () => {
+    const { getOrSetDataWithCache, cachedValues, cleanup } =
+      await loadBuildCacheManager()
+    const key = 'page_block_site-root'
+    cachedValues.set(key, { block: { stale: true } })
+    const freshPage = { block: { fresh: true } }
+    const fetchPage = jest.fn(async () => freshPage)
+
+    try {
+      await expect(getOrSetDataWithCache(key, fetchPage)).resolves.toBe(
+        freshPage
+      )
+      expect(fetchPage).toHaveBeenCalledTimes(1)
+    } finally {
+      cleanup()
+    }
+  })
+
+  it('does not reuse legacy cache entries after generation rotation', async () => {
+    const generation = 'c0a801ed-b877-46cf-9a6a-7f4c9dbfacf0'
+    const { getOrSetDataWithCache, cachedValues, cleanup } =
+      await loadBuildCacheManager(generation)
+    const key = 'page_block_post-id_1768628892041'
+    cachedValues.set(key, { block: { stale: true } })
+    const freshPage = { block: { fresh: true } }
+    const fetchPage = jest.fn(async () => freshPage)
+
+    try {
+      await expect(getOrSetDataWithCache(key, fetchPage)).resolves.toBe(
+        freshPage
+      )
+      expect(fetchPage).toHaveBeenCalledTimes(1)
+    } finally {
       cleanup()
     }
   })

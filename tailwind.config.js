@@ -3,10 +3,10 @@ const { fontFamilies } = require('./lib/utils/font')
 
 module.exports = {
   content: [
-    './pages/**/*.js',
-    './components/**/*.js',
-    './layouts/**/*.js',
-    './themes/**/*.js'
+    './pages/**/*.{js,jsx,ts,tsx}',
+    './components/{AppearanceModeSwitch,ArticleExpirationNotice,ArticleLock,BeiAnGongAn,Collapse,Comment,CopyRightDate,HeroIcons,ImageViewer,LazyImage,LoadingCover,NotByAI,Notification,NotionButton,NotionCollection,NotionDeferredBlocks,NotionEmbed,NotionFile,NotionIcon,NotionLink,NotionPage,NotionPageInteractive,NotionTabs,PoweredBy,QrCode,SearchHighlightNav,ShareBar,ShareButtons,SmartLink,Tabs,WalineComponent,WordCount}.{js,jsx,ts,tsx}',
+    // shortcut: only the configured theme is styled, rebuild after changing themes.
+    `./themes/${BLOG.THEME}/**/*.{js,jsx,ts,tsx}`
   ],
   darkMode: BLOG.APPEARANCE === 'class' ? 'media' : 'class', // or 'media' or 'class'
   theme: {

@@ -3,7 +3,7 @@ import { useGlobal } from '@/lib/global'
 import { getListByPage } from '@/lib/utils'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import CONFIG from '../config'
-import BlogPostCard from './BlogPostCard'
+import BlogPostCard, { hasVisiblePostCardCover } from './BlogPostCard'
 import BlogPostListEmpty from './BlogPostListEmpty'
 
 /**
@@ -26,6 +26,9 @@ const BlogPostListScroll = ({
   const POSTS_PER_PAGE = siteConfig('POSTS_PER_PAGE', 12, NOTION_CONFIG)
   const safePosts = Array.isArray(posts) ? posts.filter(Boolean) : []
   const postsToShow = getListByPage(safePosts, page, POSTS_PER_PAGE)
+  const priorityCoverIndex = prioritizeFirstCover
+    ? postsToShow.findIndex(post => hasVisiblePostCardCover(post, siteInfo))
+    : -1
   const targetRef = useRef(null)
   // 使用 useRef 而非 useState 以避免加载状态变化时触发不必要的重渲染
   // 此状态仅用于防止滚动事件触发重复加载
@@ -109,7 +112,7 @@ const BlogPostListScroll = ({
               post={post}
               showSummary={showSummary}
               siteInfo={siteInfo}
-              prioritizeCover={prioritizeFirstCover}
+              prioritizeCover={index === priorityCoverIndex}
             />
           ))}
         </div>

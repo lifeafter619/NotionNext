@@ -35,6 +35,11 @@ jest.mock('next/dynamic', () => {
   return loader => {
     function DynamicComponent(props) {
       const source = loader.toString()
+      if (source.includes('PostHeader')) {
+        const mod = require('@/themes/heo/components/PostHeader')
+        const LoadedComponent = mod.default || mod
+        return React.createElement(LoadedComponent, props)
+      }
       if (source.includes('PostRecommend')) {
         const mod = require('@/themes/heo/components/PostRecommend')
         const LoadedComponent = mod.default || mod

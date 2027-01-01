@@ -5,6 +5,8 @@ jest.mock('@/lib/config', () => ({
   siteConfig: jest.fn((key, defaultValue) => {
     if (key === 'POSTS_PER_PAGE') return 10
     if (key === 'HEO_HOME_POST_TWO_COLS') return false
+    if (key === 'HEO_POST_LIST_COVER') return true
+    if (key === 'HEO_POST_LIST_PREVIEW') return false
     return defaultValue ?? null
   })
 }))
@@ -26,9 +28,12 @@ jest.mock('@/themes/heo/components/BlogPostCard', () => {
   return {
     __esModule: true,
     getPostCardCoverPreset: actual.getPostCardCoverPreset,
-    default: function BlogPostCard({ post, prioritizeCover }) {
+    hasVisiblePostCardCover: actual.hasVisiblePostCardCover,
+    default: function BlogPostCard({ index, post, prioritizeCover }) {
       return (
-        <article data-prioritize={String(prioritizeCover)}>
+        <article
+          data-index={index}
+          data-prioritize={String(prioritizeCover)}>
           {post.title}
         </article>
       )
@@ -100,10 +105,42 @@ describe('heo BlogPostListScroll', () => {
     __imagePrefetchQueueTestHooks.reset()
   })
 
-  it('passes homepage cover priority through to rendered cards', () => {
+  it('prioritizes the first visible cover in the rendered page by default', () => {
+    const { container } = render(
+      <BlogPostListScroll
+        posts={[
+          { id: 'post-1', title: 'Post 1' },
+          {
+            id: 'post-2',
+            title: 'Post 2',
+            pageCoverThumbnail: 'https://example.com/cover.jpg'
+          },
+          {
+            id: 'post-3',
+            title: 'Post 3',
+            pageCoverThumbnail: 'https://example.com/cover-3.jpg'
+          }
+        ]}
+      />
+    )
+
+    expect(
+      [...container.querySelectorAll('article')].map(
+        node => node.dataset.prioritize
+      )
+    ).toEqual(['false', 'true', 'false'])
+  })
+
+  it('keeps cover priority disabled when requested', () => {
     render(
       <BlogPostListScroll
-        posts={[{ id: 'post-1', title: 'Post 1' }]}
+        posts={[
+          {
+            id: 'post-1',
+            title: 'Post 1',
+            pageCoverThumbnail: 'https://example.com/cover.jpg'
+          }
+        ]}
         prioritizeFirstCover={false}
       />
     )

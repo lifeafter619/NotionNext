@@ -4,6 +4,10 @@ const BLOG = require('./blog.config')
 const { extractLangPrefix } = require('./lib/utils/pageId')
 const { isExport } = require('./lib/utils/buildMode')
 const { getStaticPageGenerationTimeoutSec } = require('./lib/build/buildEnv')
+const { pruneTransientNotionDataCache } = require('./lib/build/notionCache')
+const { syncArticleCssAssets } = require('./lib/build/syncArticleCss')
+
+const articleCssHashes = syncArticleCssAssets(__dirname)
 
 // 打包时是否分析代码
 const withBundleAnalyzer = require('@next/bundle-analyzer')({
@@ -113,8 +117,11 @@ const preBuild = (function () {
     fs.rmSync(dataDir, { recursive: true, force: true })
     console.log('Purged persistent Notion data cache')
   } else {
-    pruneTransientNotionDataCache(dataDir)
-    console.log('Preserved versioned Notion page block cache')
+    const { removed, kept } = pruneTransientNotionDataCache(dataDir)
+    console.log(
+      `Pruned transient Notion cache entries: removed=${removed} kept=${kept}`
+    )
+    console.log('Preserved versioned and fresh Notion page block cache')
   }
   fs.rmSync(prefetchDir, { recursive: true, force: true })
   fs.mkdirSync(notionCacheRoot, { recursive: true })
@@ -134,39 +141,6 @@ const preBuild = (function () {
   console.log('Prepared Notion build session', sessionId)
 })()
 
-function isVersionedPageBlockCacheKey(key) {
-  const unscopedKey = String(key || '').replace(/^(?:0|[a-f0-9-]{36}):/i, '')
-  return /^page_block_.+_\d{10,}$/.test(unscopedKey)
-}
-
-function pruneTransientNotionDataCache(dataDir) {
-  if (!fs.existsSync(dataDir)) {
-    return
-  }
-
-  let removed = 0
-  let kept = 0
-  for (const name of fs.readdirSync(dataDir)) {
-    if (!name.endsWith('.json')) continue
-
-    const file = path.join(dataDir, name)
-    try {
-      const entry = JSON.parse(fs.readFileSync(file, 'utf8'))
-      if (isVersionedPageBlockCacheKey(entry?.key)) {
-        kept++
-        continue
-      }
-    } catch {}
-
-    fs.rmSync(file, { force: true })
-    removed++
-  }
-
-  console.log(
-    `Pruned transient Notion cache entries: removed=${removed} kept=${kept}`
-  )
-}
-
 /**
  * @type {import('next').NextConfig}
  */
@@ -178,6 +152,10 @@ function getOutput() {
 }
 
 const nextConfig = {
+  env: {
+    NEXT_PUBLIC_NOTION_CSS_HASH: articleCssHashes.notionHash,
+    NEXT_PUBLIC_PRISM_CSS_HASH: articleCssHashes.prismHash
+  },
   output: getOutput(),
   staticPageGenerationTimeout: getStaticPageGenerationTimeoutSec(),
 
@@ -368,6 +346,8 @@ const nextConfig = {
         const immutableStaticSources = [
           '/vendor/fontawesome/:path*',
           '/vendor/fontawesome-subset/:path*',
+          '/css/notion-article.css',
+          '/css/prism-code.css',
           '/images/heo/:path*',
           '/images/themes-preview/:path*',
           '/fonts/:path*',

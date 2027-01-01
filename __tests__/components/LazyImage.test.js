@@ -98,6 +98,47 @@ describe('LazyImage Component', () => {
     expect(buildResponsiveSrcSet(source, 1010)).toContain('width=680 680w')
   })
 
+  it('uses a capped low-DPR mobile source without reducing desktop candidates', () => {
+    const { container } = render(
+      <LazyImage
+        src='https://example.com/card.jpg?width=1010'
+        alt='Card cover'
+        width={1010}
+        height={440}
+        mobileMaxWidth={480}
+      />
+    )
+
+    const source = container.querySelector('picture > source')
+    const image = screen.getByAltText('Card cover')
+
+    expect(source).toHaveAttribute(
+      'media',
+      '(max-width: 720px) and (max-resolution: 1.99dppx)'
+    )
+    expect(source).toHaveAttribute('srcset', expect.stringContaining('width=480 480w'))
+    expect(source.getAttribute('srcset')).not.toContain('width=640')
+    expect(image.getAttribute('srcset')).toContain('width=680 680w')
+  })
+
+  it('does not request a second mobile candidate for priority images', () => {
+    const { container } = render(
+      <LazyImage
+        src='https://example.com/card.jpg?width=1010'
+        alt='Priority cover'
+        width={1010}
+        height={440}
+        mobileMaxWidth={480}
+        priority
+      />
+    )
+
+    expect(container.querySelector('picture')).not.toBeInTheDocument()
+    expect(screen.getByAltText('Priority cover').getAttribute('srcset')).toContain(
+      'width=680 680w'
+    )
+  })
+
   it('uses integer width descriptors when image metadata contains decimals', () => {
     const source = 'https://example.com/content.jpg?width=1080'
     const srcSet = buildResponsiveSrcSet(source, 692.9896240234375)
@@ -244,10 +285,9 @@ describe('LazyImage Component', () => {
     )
 
     const image = screen.getByAltText('Test image')
-    const preload = document.querySelector('link[rel="preload"][as="image"]')
-
     expect(image).toHaveAttribute('referrerpolicy', 'no-referrer')
-    expect(preload).toHaveAttribute('referrerpolicy', 'no-referrer')
+    expect(image).toHaveAttribute('loading', 'eager')
+    expect(image).toHaveAttribute('fetchpriority', 'high')
   })
 
   it('keeps no-referrer behavior independent of Vercel image domains', () => {
@@ -298,6 +338,29 @@ describe('LazyImage Component', () => {
     expect(screen.getByAltText('Test image')).toHaveAttribute(
       'fetchpriority',
       'low'
+    )
+  })
+
+  it('keeps the mobile image candidate when an eager image has high fetch priority', () => {
+    const { container } = render(
+      <LazyImage
+        src='https://example.com/card.jpg?width=1010'
+        alt='High priority mobile cover'
+        width={1010}
+        height={440}
+        mobileMaxWidth={480}
+        loading='eager'
+        fetchPriority='high'
+      />
+    )
+
+    expect(container.querySelector('picture source')).toHaveAttribute(
+      'srcset',
+      expect.stringContaining('480w')
+    )
+    expect(screen.getByAltText('High priority mobile cover')).toHaveAttribute(
+      'fetchpriority',
+      'high'
     )
   })
 

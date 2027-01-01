@@ -24,6 +24,11 @@ import Artalk from './Artalk'
 const Comment = ({ frontMatter, className }) => {
   const router = useRouter()
   const articleId = frontMatter?.id
+  const blockCount = Number.isFinite(frontMatter?.articleMeta?.blockCount)
+    ? frontMatter.articleMeta.blockCount
+    : Array.isArray(frontMatter?.blockMap?.__compact_block_ids)
+      ? frontMatter.blockMap.__compact_block_ids.length
+      : Object.keys(frontMatter?.blockMap?.block || {}).length
   const [loadedCommentId, setLoadedCommentId] = useState(null)
   const shouldLoad = Boolean(articleId && loadedCommentId === articleId)
   const commentRef = useRef(null)
@@ -75,7 +80,9 @@ const Comment = ({ frontMatter, className }) => {
   // 空闲预热路径：文章内容与图片加载完成后，浏览器空闲时挂载评论。
   // 用户滚到评论区时评论资源多已就绪，几乎秒出。
   useEffect(() => {
-    if (!isBrowser || !articleId) return undefined
+    if (!isBrowser || !articleId || blockCount >= 300) {
+      return undefined
+    }
 
     let cancelled = false
     let idleHandle = null
@@ -113,7 +120,7 @@ const Comment = ({ frontMatter, className }) => {
         window.clearTimeout(fallbackTimer)
       }
     }
-  }, [articleId])
+  }, [articleId, blockCount])
 
   useEffect(() => {
     if (!isBrowser || !router.isReady) {

@@ -52,6 +52,12 @@ export async function getStaticProps({ params: { keyword }, locale }) {
   props.currentSearch = keyword
   delete props.allPages
   prunePagePropsForRoute(props, { route: 'search' })
+  if (props.notice?.blockMap) {
+    const { compileStaticNoticeProps } = await import(
+      '@/lib/server/renderNotionArticleHtml'
+    )
+    compileStaticNoticeProps(props)
+  }
   return {
     props,
     revalidate: isExport()

@@ -7,7 +7,12 @@ import throttle from '@/lib/utils/throttle'
 import { uuidToId } from 'notion-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { getHeoCommentScrollTop, scrollToHeoComment, cancelHeoCommentSettle } from './commentScroll'
+import {
+  getHeoCommentScrollTop,
+  scrollToHeoComment,
+  cancelHeoCommentSettle
+} from './commentScroll'
+import { createTocHeadingTracker } from './tocScrollSpy'
 
 const CATALOG_SCROLL_OFFSET = 80
 
@@ -79,13 +84,12 @@ const Catalog = ({
   // 目录自动滚动
   const tRef = useRef(null)
   const lastActiveSectionRef = useRef(undefined)
+  const headingTrackerRef = useRef(null)
   const tocIds = useMemo(
     () =>
       Array.isArray(toc) ? toc.map(tocItem => uuidToId(tocItem?.id || '')) : [],
     [toc]
   )
-  const tocIdSet = useMemo(() => new Set(tocIds), [tocIds])
-
   const actionSectionScrollSpy = useMemo(
     () =>
       throttle(() => {
@@ -93,33 +97,8 @@ const Catalog = ({
         if (!forceSpy && tRef.current && tRef.current.offsetParent === null) {
           return
         }
-        const sections = document.getElementsByClassName('notion-h')
-        let prevBBox = null
-        let currentSectionId = null
-        for (let i = 0; i < sections.length; ++i) {
-          const section = sections[i]
-          if (!section || !(section instanceof Element)) continue
-          const sectionId = section.getAttribute('data-id')
-          // 只在目录里出现的标题才参与定位，否则高亮会映射不到任何目录项
-          if (!sectionId || !tocIdSet.has(sectionId)) continue
-          // 折叠 toggle 内的标题没有布局盒（rect 全为 0），
-          // 恒满足 top-offset<0，会把高亮抢到不可见标题上，必须跳过
-          if (section.getClientRects().length === 0) continue
-          const bbox = section.getBoundingClientRect()
-          if (!currentSectionId) {
-            currentSectionId = sectionId
-          }
-          const prevHeight = prevBBox ? bbox.top - prevBBox.bottom : 0
-          const offset = Math.max(150, prevHeight / 4)
-          // GetBoundingClientRect returns values relative to viewport
-          if (bbox.top - offset < 0) {
-            currentSectionId = sectionId
-            prevBBox = bbox
-            continue
-          }
-          // No need to continue loop, if last element has been detected
-          break
-        }
+        const currentSectionId =
+          headingTrackerRef.current?.getActiveHeadingId() ?? null
         // 仅在激活章节真正变化时更新状态与目录滚动，避免长文滚动期间反复触发重渲染和 smooth scroll
         if (lastActiveSectionRef.current === currentSectionId) {
           return
@@ -136,8 +115,21 @@ const Catalog = ({
           tRef.current.scrollTo({ top: targetTop, behavior: 'smooth' })
         }
       }, 200),
-    [forceSpy, onActiveSectionChange, tocIdSet, tocIds]
+    [forceSpy, onActiveSectionChange, tocIds]
   )
+
+  useEffect(() => {
+    if (tocIds.length === 0) return undefined
+    const headingTracker = createTocHeadingTracker(tocIds)
+    headingTrackerRef.current = headingTracker
+
+    return () => {
+      headingTracker.disconnect()
+      if (headingTrackerRef.current === headingTracker) {
+        headingTrackerRef.current = null
+      }
+    }
+  }, [tocIds])
 
   // 目录变化时重绑监听，避免客户端切换文章后继续使用旧目录闭包。
   useEffect(() => {

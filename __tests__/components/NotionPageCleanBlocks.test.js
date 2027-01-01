@@ -132,6 +132,7 @@ describe('cleanBlocksForRender', () => {
     }
 
     const compact = compactBlockMapForClient(blockMap)
+    expect(compact.__compact_render_safe).toBe(true)
     const cleaned = cleanBlocksForRender(compact)
 
     expect(cleaned.__compact_block_ids).toBeUndefined()
@@ -139,6 +140,19 @@ describe('cleanBlocksForRender', () => {
     expect(cleaned.block.page.value.content).toEqual(['text'])
     expect(cleaned.block.text.value.id).toBe('text')
     expect(cleaned.block.text.value.parent_id).toBe('page')
+  })
+
+  it('keeps cleanup enabled when compacted content points to a missing block', () => {
+    const compact = compactBlockMapForClient({
+      block: {
+        page: {
+          value: { id: 'page', type: 'page', content: ['missing'] }
+        }
+      }
+    })
+
+    expect(compact.__compact_render_safe).toBe(false)
+    expect(cleanBlocksForRender(compact).block.page.value.content).toEqual([])
   })
 
   it('keeps unchanged block entries and only copies parents that need filtering', () => {

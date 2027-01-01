@@ -85,14 +85,65 @@ export const darkModeScript = `
 
 // 获取字体URL列表
 const fontUrls = normalizeResourceList(BLOG.FONT_URL)
+const fontAwesomeSubsetRoot = BLOG.FONT_AWESOME?.endsWith(
+  '/vendor/fontawesome-subset/css/all.min.css'
+)
+  ? BLOG.FONT_AWESOME.slice(0, -'/css/all.min.css'.length)
+  : null
+const fontAwesomeSubsetPreloads = fontAwesomeSubsetRoot
+  ? ['fa-solid-900.woff2', 'fa-regular-400.woff2', 'fa-brands-400.woff2'].map(
+      file => `${fontAwesomeSubsetRoot}/webfonts/${file}`
+    )
+  : []
 const resourceOrigins = [
   getUrlOrigin(BLOG.NOTION_HOST),
-  'https://images.unsplash.com',
   ...fontUrls.map(getUrlOrigin),
   getUrlOrigin(BLOG.FONT_AWESOME),
   getUrlOrigin(BLOG.BLOG_FAVICON)
 ].filter(Boolean)
 const preconnectOrigins = [...new Set(resourceOrigins)]
+
+// Strip post.articleHtml from the SSR <script id="__NEXT_DATA__"> payload so
+// initial HTML never sends the rendered article body twice. /_next/data/*.json
+// keeps post.articleHtml intact for client-side SPA navigation.
+const SlimNextScript =
+  typeof NextScript === 'function' && NextScript.prototype?.render
+    ? class SlimNextScript extends NextScript {
+        render() {
+          const originalNextData = this.context?.__NEXT_DATA__
+          const pageProps = originalNextData?.props?.pageProps
+          const post = pageProps?.post
+          if (
+            post &&
+            typeof post.articleHtml === 'string' &&
+            post.articleHtml.length > 0
+          ) {
+            const { articleHtml: _stripped, ...slimPost } = post
+            slimPost.__ssrArticleHtml = true
+            const prevContext = this.context
+            this.context = {
+              ...prevContext,
+              __NEXT_DATA__: {
+                ...originalNextData,
+                props: {
+                  ...originalNextData.props,
+                  pageProps: {
+                    ...pageProps,
+                    post: slimPost
+                  }
+                }
+              }
+            }
+            try {
+              return super.render()
+            } finally {
+              this.context = prevContext
+            }
+          }
+          return super.render()
+        }
+      }
+    : NextScript
 
 class MyDocument extends Document {
   static async getInitialProps(ctx) {
@@ -108,9 +159,13 @@ class MyDocument extends Document {
               enable generic hotlink protection. */}
           <meta name='referrer' content='no-referrer' />
           {preconnectOrigins.map(origin => (
-            <link key={`preconnect-${origin}`} rel='preconnect' href={origin} />
+            <link
+              key={`preconnect-${origin}`}
+              rel='preconnect'
+              href={origin}
+              crossOrigin='anonymous'
+            />
           ))}
-          <link rel='dns-prefetch' href='//images.unsplash.com' />
 
           {/* 网页字体在 load 后的空闲时段启用：首屏先用系统字体，
               避免中文字体子集与 LCP 图片争抢带宽。 */}
@@ -143,15 +198,22 @@ class MyDocument extends Document {
             </>
           )}
 
-          {/* Font Awesome 使用本地子集，并在自身 CSS 到达后立即启用。 */}
+          {/* Load icon styles without blocking the article's first paint. */}
           {BLOG.FONT_AWESOME && (
             <>
-              <style
-                dangerouslySetInnerHTML={{
-                  __html:
-                    '.fa,.fas,.far,.fab,.fa-solid,.fa-regular,.fa-brands{display:inline-flex;width:1.25em;min-width:1.25em;height:1em;align-items:center;justify-content:center;text-align:center;line-height:1}'
-                }}
-              />
+              {fontAwesomeSubsetPreloads.map(url => (
+                <link
+                  key={`font-awesome-preload-${url}`}
+                  rel='preload'
+                  as='font'
+                  type='font/woff2'
+                  href={url}
+                  fetchPriority={
+                    url.endsWith('fa-brands-400.woff2') ? 'low' : 'high'
+                  }
+                  crossOrigin='anonymous'
+                />
+              ))}
               <link
                 id='font-awesome-css'
                 rel='preload'
@@ -161,12 +223,18 @@ class MyDocument extends Document {
               <script
                 dangerouslySetInnerHTML={{
                   __html:
-                    "(function(){var l=document.getElementById('font-awesome-css');if(!l)return;var a=function(){l.rel='stylesheet'};l.addEventListener('load',a,{once:true});setTimeout(a,500)})()"
+                    "(function(){var l=document.getElementById('font-awesome-css');if(!l)return;var a=function(){if(l.rel!=='stylesheet')l.rel='stylesheet'};if(window.performance&&performance.getEntriesByName&&performance.getEntriesByName(l.href).length>0){a();return}l.addEventListener('load',a,{once:true});setTimeout(a,500)})()"
                 }}
               />
               <noscript>
                 <link rel='stylesheet' href={BLOG.FONT_AWESOME} />
               </noscript>
+              <style
+                dangerouslySetInnerHTML={{
+                  __html:
+                    '.fa,.fas,.far,.fab,.fa-solid,.fa-regular,.fa-brands{display:inline-flex;width:1.25em;min-width:1.25em;height:1em;align-items:center;justify-content:center;text-align:center;line-height:1}'
+                }}
+              />
             </>
           )}
 
@@ -176,7 +244,7 @@ class MyDocument extends Document {
 
         <body>
           <Main />
-          <NextScript />
+          <SlimNextScript />
         </body>
       </Html>
     )

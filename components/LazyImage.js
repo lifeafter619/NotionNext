@@ -3,7 +3,6 @@ import BLOG from '@/blog.config'
 import { buildNotionAssetFallbackCandidates } from '@/lib/notionAssetFallback'
 import { isNotionAssetProxyUrl } from '@/lib/notionAssetUrl'
 import { enqueueImagePrefetch } from '@/lib/utils/imagePrefetchQueue'
-import Head from 'next/head'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 const getImageTargetWidth = (width, maxWidth) => {
@@ -47,6 +46,7 @@ export default function LazyImage({
   onClick,
   style,
   sizes,
+  mobileMaxWidth,
   loading,
   fetchPriority,
   referrerPolicy = 'no-referrer'
@@ -163,6 +163,13 @@ export default function LazyImage({
   const srcSet = shouldAttachRealSources
     ? generateSrcSet(optimizedImageSrc)
     : undefined
+  const mobileSrcSet =
+    shouldAttachRealSources && mobileMaxWidth && !priority
+      ? buildResponsiveSrcSet(
+          optimizedImageSrc,
+          Math.min(targetImageWidth, mobileMaxWidth)
+        )
+      : undefined
   const normalizedWidth = normalizeDimensionAttribute(width)
   const normalizedHeight = normalizeDimensionAttribute(height)
   const imageSizes = sizes || getDefaultImageSizes(normalizedWidth)
@@ -243,25 +250,20 @@ export default function LazyImage({
     return null
   }
 
-  return (
-    <>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+  // React 19 emits a responsive preload for eager images during server rendering.
+  // Keep the image's high priority hint without adding a duplicate preload.
+  // eslint-disable-next-line @next/next/no-img-element
+  return mobileSrcSet ? (
+    <picture className='block h-full w-full'>
+      <source
+        media='(max-width: 720px) and (max-resolution: 1.99dppx)'
+        srcSet={mobileSrcSet}
+        sizes={imageSizes}
+      />
       <img alt={imgProps.alt} {...imgProps} />
-      {/* 预加载 */}
-      {priority && (
-        <Head>
-          <link
-            rel='preload'
-            as='image'
-            href={optimizedImageSrc}
-            imageSrcSet={srcSet}
-            imageSizes={imgProps.sizes}
-            fetchPriority='high'
-            referrerPolicy={referrerPolicy}
-          />
-        </Head>
-      )}
-    </>
+    </picture>
+  ) : (
+    <img alt={imgProps.alt} {...imgProps} />
   )
 }
 
@@ -314,9 +316,7 @@ export function buildResponsiveSrcSet(imageSrc, maxWidth) {
     return undefined
   }
 
-  const breakpoints = [
-    320, 480, 640, 680, 750, 828, 1080, 1200, 1920, 2048, 3840
-  ]
+  const breakpoints = [320, 480, 640, 680, 1080, 1920]
   const maxImageWidth = normalizeImageWidth(maxWidth)
   const candidateWidths = breakpoints.filter(w => w <= maxImageWidth)
 

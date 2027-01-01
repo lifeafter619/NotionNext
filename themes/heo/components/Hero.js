@@ -307,10 +307,6 @@ function TopGroup(props) {
 
   // 获取置顶推荐文章
   const topPosts = getTopPosts({ latestPosts, allNavPages })
-  const todayCardHasCover = Boolean(
-    siteConfig('HEO_HERO_RECOMMEND_COVER_ENABLE', true, CONFIG) &&
-      siteInfo?.pageCover
-  )
 
   return (
     <div
@@ -336,10 +332,10 @@ function TopGroup(props) {
               <div className='cursor-pointer h-[164px] group relative flex flex-col w-full overflow-hidden shadow bg-white dark:bg-black dark:text-white rounded-xl'>
                 {headerImage ? (
                   <LazyImage
-                    priority={index === 0 && !todayCardHasCover}
                     loading={index === 0 ? 'eager' : undefined}
-                    width={505}
-                    height={220}
+                    fetchPriority='low'
+                    width={480}
+                    height={210}
                     sizes='(min-width: 1280px) 18vw, (min-width: 640px) 13rem, calc(100vw - 2.5rem)'
                     className='heo-post-cover w-full flex-none object-cover object-center'
                     alt={title}

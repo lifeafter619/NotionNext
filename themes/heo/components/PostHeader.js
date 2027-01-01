@@ -1,17 +1,32 @@
 import { HashTag } from '@/components/HeroIcons'
-import LazyImage from '@/components/LazyImage'
+import LazyImage, { adjustImgSize } from '@/components/LazyImage'
 import NotionIcon from '@/components/NotionIcon'
 import WordCount from '@/components/WordCount'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
 import { formatDateFmt } from '@/lib/utils/formatDate'
-import { ARTICLE_COVER_SIZES } from '@/lib/utils/warmArticleAssets'
+import Head from 'next/head'
+import {
+  ARTICLE_COVER_MAX_WIDTH,
+  ARTICLE_COVER_SIZES
+} from '@/lib/utils/warmArticleAssets'
 import SmartLink from './HeoLink'
 import WavesArea from './WavesArea'
 import { useRouter } from 'next/router'
 import { useEffect, useRef } from 'react'
 
 const COVER_LOAD_TIMEOUT_MS = 1500
+
+function getResourceOrigin(value) {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:'
+      ? url.origin
+      : null
+  } catch {
+    return null
+  }
+}
 
 function getPostText(value, fallback = '') {
   if (Array.isArray(value)) return value.filter(Boolean).join(' ') || fallback
@@ -30,6 +45,9 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
   const { setOnLoading } = useGlobal()
   const router = useRouter()
   const headerImage = post?.pageCover ? post.pageCover : siteInfo?.pageCover
+  const headerImageOrigin = getResourceOrigin(
+    adjustImgSize(headerImage, ARTICLE_COVER_MAX_WIDTH) || headerImage
+  )
   const pendingFontSizeRef = useRef(null)
   const fontSizeFrameRef = useRef(null)
 
@@ -124,14 +142,24 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
   }
 
   return (
-    <div
-      id='post-bg'
-      className='md:mb-0 -mb-5 w-full relative md:flex-shrink-0 overflow-hidden bg-cover bg-center bg-no-repeat z-10'
-      style={{
-        '--heo-post-bg-accent': isDarkMode
-          ? 'var(--heo-color-bg-dark)'
-          : 'var(--heo-color-primary)'
-      }}>
+    <>
+      {headerImageOrigin && (
+        <Head>
+          <link
+            rel='preconnect'
+            href={headerImageOrigin}
+            crossOrigin='anonymous'
+          />
+        </Head>
+      )}
+      <div
+        id='post-bg'
+        className='md:mb-0 -mb-5 w-full relative md:flex-shrink-0 overflow-hidden bg-cover bg-center bg-no-repeat z-10'
+        style={{
+          '--heo-post-bg-accent': isDarkMode
+            ? 'var(--heo-color-bg-dark)'
+            : 'var(--heo-color-primary)'
+        }}>
       <style jsx>{`
         .coverdiv:after {
           position: absolute;
@@ -156,9 +184,10 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
           className='coverdiv absolute inset-0 lg:opacity-50 lg:translate-x-96 lg:rotate-12'>
           <LazyImage
             id='post-cover'
-            priority={true}
-            width={1600}
-            height={900}
+            loading='eager'
+            fetchPriority='low'
+            width={240}
+            height={135}
             sizes={ARTICLE_COVER_SIZES}
             className='w-full h-full object-cover max-h-[50rem] min-w-[50vw] min-h-[20rem]'
             src={headerImage}
@@ -298,6 +327,7 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
 
         <WavesArea />
       </div>
-    </div>
+      </div>
+    </>
   )
 }

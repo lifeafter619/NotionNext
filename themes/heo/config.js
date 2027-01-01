@@ -2,7 +2,6 @@ const CONFIG = {
   HEO_HOME_POST_TWO_COLS: true, // 首页博客两列显示，若为false则只显示一列
   HEO_LOADING_COVER: true, // 页面加载的遮罩动画
   HEO_ANIMATE_ON_SCROLL: false, // 是否开启滚动动画，关闭可降低设备消耗
-
   HEO_HOME_BANNER_ENABLE: true,
   HEO_VISITOR_LOCATION_ENABLE: true, // 默认展示访客 IP 属地；设为 false 可关闭第三方属地查询
 

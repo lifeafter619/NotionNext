@@ -497,6 +497,23 @@ describe('cleanBlockMapForClient', () => {
     expect(restoreCompactBlockMapForRender(compact)).toEqual(blockMap)
   })
 
+  it('shortens Notion UUIDs with non-RFC version nibbles', () => {
+    const pageId = '41c4d291-ba2c-81a1-9a68-ee6f157ee46d'
+    const blockMap = {
+      block: {
+        [pageId]: {
+          value: { id: pageId, type: 'page' }
+        }
+      }
+    }
+
+    const compact = compactBlockMapForClient(blockMap)
+
+    expect(compact.__compact_block_id_encoding).toBe('uuid-base64url-v1')
+    expect(compact.__compact_block_ids[0].length).toBeLessThan(pageId.length)
+    expect(restoreCompactBlockMapForRender(compact)).toEqual(blockMap)
+  })
+
   it('compacts repeated block value keys and restores renderable records', () => {
     const blockMap = {
       block: {
@@ -555,8 +572,35 @@ describe('cleanBlockMapForClient', () => {
     expect(restored.__compact_block_value_keys).toBeUndefined()
     expect(restored.__compact_block_types).toBeUndefined()
     expect(restored.__compact_property_keys).toBeUndefined()
+    expect(restored.__compact_render_safe).toBeUndefined()
     expect(restored.block.page1.value).toEqual(blockMap.block.page1.value)
     expect(restored.block.child1.value).toEqual(blockMap.block.child1.value)
+  })
+
+  it('puts rare optional fields last so absent values can be trimmed', () => {
+    const compact = compactBlockMapForClient({
+      block: {
+        page: {
+          value: {
+            id: 'page',
+            type: 'page',
+            rare_field: 'only once',
+            common_field: 'page'
+          }
+        },
+        first: {
+          value: { id: 'first', type: 'text', common_field: 'first' }
+        },
+        second: {
+          value: { id: 'second', type: 'text', common_field: 'second' }
+        }
+      }
+    })
+
+    expect(compact.__compact_block_value_keys.indexOf('common_field')).toBeLessThan(
+      compact.__compact_block_value_keys.indexOf('rare_field')
+    )
+    expect(compact.block[1]).toHaveLength(7)
   })
 
   it('detects code blocks in regular and compact block maps', () => {

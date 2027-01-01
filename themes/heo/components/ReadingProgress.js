@@ -12,9 +12,13 @@ export default function ReadingProgress({ title }) {
   const [savedScrollY, setSavedScrollY] = useState(0)
 
   function handleScroll() {
+    const scrollTop = window.scrollY || window.pageYOffset || 0
+    if (scrollTop <= 0) {
+      setScrollPercentage(prev => (prev === 0 ? prev : 0))
+      return
+    }
     const scrollHeight = document.documentElement.scrollHeight
     const clientHeight = document.documentElement.clientHeight
-    const scrollTop = window.scrollY || window.pageYOffset
     const scrollableHeight = scrollHeight - clientHeight
     const rawProgress =
       scrollableHeight > 0 ? (scrollTop / scrollableHeight) * 100 : 0

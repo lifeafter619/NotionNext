@@ -1,7 +1,7 @@
 import BLOG from '@/blog.config'
 import useNotification from '@/components/Notification'
-import TechGrow from '@/components/TechGrow'
 import { siteConfig } from '@/lib/config'
+import dynamic from 'next/dynamic'
 import { resolvePostProps } from '@/lib/db/SiteDataApi'
 import { useGlobal } from '@/lib/global'
 import useProtectedPost from '@/hooks/useProtectedPost'
@@ -14,6 +14,7 @@ import { getStaticPathsBase } from '@/lib/build/staticPaths'
 import { isExport } from '@/lib/utils/buildMode'
 
 const isStaticExport = process.env.EXPORT === 'true'
+const TechGrow = dynamic(() => import('@/components/TechGrow'), { ssr: false })
 
 /**
  * 根据notion的slug访问页面
@@ -39,7 +40,9 @@ const Slug = props => {
         ? <ArticleLock unavailable post={props.post} />
         : <DynamicLayout theme={theme} layoutName='LayoutSlug' {...props} {...access} validPassword={validPassword} />}
       {props.post?.password && !access.lock && <Notification />}
-      <TechGrow lock={access.lock} />
+      {siteConfig('TECHGROW_ENABLE', false, props.NOTION_CONFIG) && (
+        <TechGrow lock={access.lock} />
+      )}
     </>
   )
 }
@@ -67,11 +70,16 @@ export async function getStaticPaths() {
 }
 
 export async function getStaticProps({ params: { prefix }, locale, revalidateReason }) {
-  const props = await resolvePostProps({
-    prefix,
-    locale,
-    revalidateReason,
-  })
+  const { compileStaticArticleProps } = await import(
+    '@/lib/server/renderNotionArticleHtml'
+  )
+  const props = compileStaticArticleProps(
+    await resolvePostProps({
+      prefix,
+      locale,
+      revalidateReason
+    })
+  )
 
   // 未找到文章时用短 revalidate：Notion 瞬时异常也会走到这里，
   // 若按 NEXT_REVALIDATE_SECOND（默认一天）缓存 404，真实文章会被长时间误判

@@ -54,18 +54,88 @@ export const createThemeLayoutWrapper =
     return ThemeLayoutSlot
   }
 
-// Keep the active blog theme as a literal import so Next can SSR it without
-// loading unrelated theme chunks.
+// Per-route split HEO loaders: each route downloads only the layout it renders.
 export const THEME_BASE_LOADERS = {
-  heo: dynamic(() => import('@/themes/heo').then(createThemeLayoutWrapper('heo', 'LayoutBase', EmptyBaseLayout)), { ssr: true }),
+  heo: dynamic(
+    () =>
+      import('@/themes/heo/layouts/LayoutBase').then(
+        createThemeLayoutWrapper('heo', 'LayoutBase', EmptyBaseLayout)
+      ),
+    { ssr: true }
+  )
+}
+
+const heoPostListLoader = dynamic(
+  () =>
+    import('@/themes/heo/layouts/LayoutPostList').then(
+      createThemeLayoutWrapper('heo', 'LayoutPostList', EmptyPageLayout)
+    ),
+  { ssr: true, loading: DefaultLayoutLoading }
+)
+
+const heoSlugLoader = dynamic(
+  () =>
+    import('@/themes/heo/layouts/LayoutSlug').then(
+      createThemeLayoutWrapper('heo', 'LayoutSlug', EmptyPageLayout)
+    ),
+  { ssr: true, loading: DefaultLayoutLoading }
+)
+
+export const THEME_LAYOUT_LOADERS = {
+  heo: {
+    LayoutIndex: heoPostListLoader,
+    LayoutPostList: heoPostListLoader,
+    LayoutSlug: heoSlugLoader,
+    LayoutArchive: dynamic(
+      () =>
+        import('@/themes/heo/layouts/LayoutArchive').then(
+          createThemeLayoutWrapper('heo', 'LayoutArchive', EmptyPageLayout)
+        ),
+      { ssr: true, loading: DefaultLayoutLoading }
+    ),
+    LayoutCategoryIndex: dynamic(
+      () =>
+        import('@/themes/heo/layouts/LayoutCategoryIndex').then(
+          createThemeLayoutWrapper(
+            'heo',
+            'LayoutCategoryIndex',
+            EmptyPageLayout
+          )
+        ),
+      { ssr: true, loading: DefaultLayoutLoading }
+    ),
+    LayoutTagIndex: dynamic(
+      () =>
+        import('@/themes/heo/layouts/LayoutTagIndex').then(
+          createThemeLayoutWrapper('heo', 'LayoutTagIndex', EmptyPageLayout)
+        ),
+      { ssr: true, loading: DefaultLayoutLoading }
+    ),
+    LayoutSearch: dynamic(
+      () =>
+        import('@/themes/heo/layouts/LayoutSearch').then(
+          createThemeLayoutWrapper('heo', 'LayoutSearch', EmptyPageLayout)
+        ),
+      { ssr: true, loading: DefaultLayoutLoading }
+    ),
+    Layout404: dynamic(
+      () =>
+        import('@/themes/heo/layouts/Layout404').then(
+          createThemeLayoutWrapper('heo', 'Layout404', EmptyPageLayout)
+        ),
+      { ssr: true, loading: DefaultLayoutLoading }
+    )
+  }
 }
 
 export const THEME_PAGE_LOADERS = {
-  heo: dynamic(() => import('@/themes/heo').then(createThemeLayoutWrapper('heo', null, EmptyPageLayout)), { ssr: true, loading: DefaultLayoutLoading }),
+  heo: heoSlugLoader
 }
 
-export const THEME_INDEX_LOADERS = {}
+export const THEME_INDEX_LOADERS = {
+  heo: heoPostListLoader
+}
 
 export const THEME_CONFIG_LOADERS = {
-  heo: () => import('@/themes/heo/config'),
+  heo: () => import('@/themes/heo/config')
 }

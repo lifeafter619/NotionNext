@@ -13,7 +13,7 @@ const READING_BLOCK_SELECTOR = [
 ].join(',')
 
 function getViewportWidth() {
-  return document.documentElement.clientWidth || window.innerWidth
+  return window.innerWidth || document.documentElement.clientWidth
 }
 
 function findReadingAnchor() {
@@ -102,6 +102,7 @@ export default function usePreserveReadingPositionOnResize(resetKey) {
   useEffect(() => {
     let resizeTimer = null
     let refreshFrame = null
+    let refreshTimer = null
     let resizePending = false
     let viewportWidth = getViewportWidth()
 
@@ -112,8 +113,20 @@ export default function usePreserveReadingPositionOnResize(resetKey) {
     }
 
     const scheduleAnchorRefresh = () => {
-      if (resizePending || refreshFrame !== null) return
-      refreshFrame = window.requestAnimationFrame(refreshAnchor)
+      if (
+        resizePending ||
+        refreshFrame !== null ||
+        refreshTimer !== null
+      ) {
+        return
+      }
+
+      // The anchor is only needed for responsive reflow. Sampling it at most
+      // every 120ms avoids a layout read on every mobile scroll frame.
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = null
+        refreshFrame = window.requestAnimationFrame(refreshAnchor)
+      }, RESIZE_SETTLE_DELAY)
     }
 
     const finishResize = () => {
@@ -146,8 +159,10 @@ export default function usePreserveReadingPositionOnResize(resetKey) {
       scheduleAnchorRefresh()
     }
 
-    refreshAnchor()
-    scheduleAnchorRefresh()
+    if (window.scrollY > 0) {
+      refreshAnchor()
+      scheduleAnchorRefresh()
+    }
     window.addEventListener('scroll', scheduleAnchorRefresh, { passive: true })
     window.addEventListener('resize', handleResize)
     window.addEventListener('wheel', cancelPendingRestore, { passive: true })
@@ -158,6 +173,8 @@ export default function usePreserveReadingPositionOnResize(resetKey) {
 
     return () => {
       window.clearTimeout(resizeTimer)
+      window.clearTimeout(refreshTimer)
+      refreshTimer = null
       if (
         refreshFrame !== null &&
         typeof window.cancelAnimationFrame === 'function'

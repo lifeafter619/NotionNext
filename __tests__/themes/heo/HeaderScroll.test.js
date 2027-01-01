@@ -106,6 +106,7 @@ describe('heo Header scroll handling', () => {
     const markup = renderToString(<Header post={{ id: 'article-id' }} />)
 
     expect(markup).toMatch(/<nav[^>]*class="[^"]*\bfixed\b/)
+    expect(markup).toMatch(/<nav[^>]*style="[^"]*position:fixed/)
   })
 
   it('does not load the mobile drawer module while rendering the header', () => {

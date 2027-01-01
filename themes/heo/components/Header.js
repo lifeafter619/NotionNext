@@ -140,7 +140,19 @@ const Header = props => {
         className={`z-20 h-16 top-0 w-full duration-300 transition-all
             ${fixedNav ? 'fixed' : 'relative bg-transparent'} 
             ${textWhite ? 'text-white ' : 'text-black dark:text-white'}  
-            ${navBgWhite ? 'bg-white dark:bg-[#18171d] shadow' : 'bg-transparent'}`}>
+            ${navBgWhite ? 'bg-white dark:bg-[#18171d] shadow' : 'bg-transparent'}`}
+        style={
+          fixedNav
+            ? {
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                zIndex: 20,
+                height: '4rem'
+              }
+            : undefined
+        }>
         <div className='flex h-full mx-auto justify-between items-center max-w-[86rem] px-4 sm:px-6 gap-3'>
           {/* 左侧logo */}
           <Logo {...props} />

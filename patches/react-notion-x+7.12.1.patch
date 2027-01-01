@@ -11,7 +11,7 @@ index a3db083..1706694 100644
    Property?: any;
    propertyTextValue: ComponentOverrideFn;
 diff --git a/node_modules/react-notion-x/build/src-B3i0Klwz.js b/node_modules/react-notion-x/build/src-B3i0Klwz.js
-index 8731039..3d8a2ee 100644
+index 8731039..72abe3d 100644
 --- a/node_modules/react-notion-x/build/src-B3i0Klwz.js
 +++ b/node_modules/react-notion-x/build/src-B3i0Klwz.js
 @@ -2022,6 +2022,7 @@ const defaultComponents = {
@@ -22,7 +22,40 @@ index 8731039..3d8a2ee 100644
  	Code: dummyComponent("Code"),
  	Equation: dummyComponent("Equation"),
  	Collection: dummyComponent("Collection"),
-@@ -2751,7 +2752,7 @@ function Block$1(props) {
+@@ -2438,7 +2439,8 @@ function GoogleDrive({ block, className }) {
+ 
+ //#endregion
+ //#region src/components/page-aside.tsx
+-function PageAside({ toc, activeSection, setActiveSection, pageAside, hasToc, hasAside, className }) {
++function PageAside({ toc, pageAside, hasToc, hasAside, className }) {
++	const [activeSection, setActiveSection] = React.useState(null);
+ 	const throttleMs = 100;
+ 	const actionSectionScrollSpy = React.useMemo(() => (0, import_lodash_throttle.default)(() => {
+ 		const sections = document.getElementsByClassName("notion-h");
+@@ -2662,12 +2664,11 @@ function LinkIcon(props) {
+ 
+ //#endregion
+ //#region src/block.tsx
+-const tocIndentLevelCache = {};
++const tocIndentLevelCacheByRecordMap = new WeakMap();
+ const pageCoverStyleCache = {};
+ function Block$1(props) {
+ 	const ctx = useNotionContext();
+ 	const { components, fullPage, darkMode, recordMap, mapPageUrl, mapImageUrl, showTableOfContents, minTableOfContentsItems, defaultPageIcon, defaultPageCover, defaultPageCoverPosition } = ctx;
+-	const [activeSection, setActiveSection] = React.useState(null);
+ 	const { block, children, level, className, bodyClassName, header, footer, pageHeader, pageFooter, pageTitle, pageAside, pageCover, hideBlockId, disableHeader } = props;
+ 	if (!block) return null;
+ 	if (level === 0 && block.type === "collection_view") block.type = "collection_view_page";
+@@ -2735,8 +2736,6 @@ function Block$1(props) {
+ 													children
+ 												}), hasAside && /* @__PURE__ */ jsx(PageAside, {
+ 													toc,
+-													activeSection,
+-													setActiveSection,
+ 													hasToc,
+ 													hasAside,
+ 													pageAside
+@@ -2751,7 +2750,7 @@ function Block$1(props) {
  						]
  					})]
  				});
@@ -31,7 +64,34 @@ index 8731039..3d8a2ee 100644
  				className: cs("notion", darkMode ? "dark-mode" : "light-mode", "notion-page", page_full_width && "notion-full-width", page_small_text && "notion-small-text", blockId, className, bodyClassName),
  				children: [
  					/* @__PURE__ */ jsx("div", { className: "notion-viewport" }),
-@@ -2881,22 +2882,18 @@ function Block$1(props) {
+@@ -2782,16 +2781,21 @@ function Block$1(props) {
+ 			const blockColor = (_block$format2 = block.format) === null || _block$format2 === void 0 ? void 0 : _block$format2.block_color;
+ 			const id = uuidToId(block.id);
+ 			const title = getTextContent(block.properties.title) || `Notion Header ${id}`;
+-			let indentLevel = tocIndentLevelCache[block.id];
++			let indentLevel;
+ 			let indentLevelClass;
++			let tocIndentLevelCache = tocIndentLevelCacheByRecordMap.get(recordMap);
++			if (!tocIndentLevelCache) {
++				tocIndentLevelCache = new Map();
++				tocIndentLevelCacheByRecordMap.set(recordMap, tocIndentLevelCache);
++			}
++			indentLevel = tocIndentLevelCache.get(block.id);
+ 			if (indentLevel === void 0) {
+ 				const page = getBlockParentPage(block, recordMap);
+ 				if (page) {
+-					const tocItem = getPageTableOfContents(page, recordMap).find((tocItem) => tocItem.id === block.id);
+-					if (tocItem) {
+-						indentLevel = tocItem.indentLevel;
+-						tocIndentLevelCache[block.id] = indentLevel;
++					for (const tocItem of getPageTableOfContents(page, recordMap)) {
++						tocIndentLevelCache.set(tocItem.id, tocItem.indentLevel);
+ 					}
++					indentLevel = tocIndentLevelCache.get(block.id);
+ 				}
+ 			}
+ 			if (indentLevel !== void 0) indentLevelClass = `notion-h-indent-${indentLevel}`;
+@@ -2881,22 +2885,18 @@ function Block$1(props) {
  			const isTopLevel = block.type !== ((_getBlockValue2 = getBlockValue(recordMap.block[block.parent_id])) === null || _getBlockValue2 === void 0 ? void 0 : _getBlockValue2.type);
  			const start = getListNumber(block.id, recordMap.block);
  			if (block.content) {
@@ -64,7 +124,7 @@ index 8731039..3d8a2ee 100644
  			} else output = block.properties ? /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsx(Text, {
  				value: block.properties.title,
  				block
-@@ -2938,10 +2935,13 @@ function Block$1(props) {
+@@ -2938,10 +2938,13 @@ function Block$1(props) {
  			block,
  			className: blockId
  		});

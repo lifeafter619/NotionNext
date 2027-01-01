@@ -42,13 +42,18 @@ export async function getStaticProps({
   locale,
   revalidateReason
 }) {
-  const props = await resolvePostProps({
-    prefix,
-    slug,
-    suffix,
-    locale,
-    revalidateReason
-  })
+  const { compileStaticArticleProps } = await import(
+    '@/lib/server/renderNotionArticleHtml'
+  )
+  const props = compileStaticArticleProps(
+    await resolvePostProps({
+      prefix,
+      slug,
+      suffix,
+      locale,
+      revalidateReason
+    })
+  )
 
   // 未找到文章时用短 revalidate：Notion 瞬时异常也会走到这里，
   // 若按 NEXT_REVALIDATE_SECOND（默认一天）缓存 404，真实文章会被长时间误判
