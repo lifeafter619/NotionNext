@@ -143,6 +143,63 @@ describe('heo PostHeader article search', () => {
     }
   })
 
+  it('does not submit an article search while Enter is committing IME input', () => {
+    const dispatchEventSpy = jest.spyOn(window, 'dispatchEvent')
+    try {
+      render(<PostHeader post={post} siteInfo={{}} />)
+
+      const input = screen.getByPlaceholderText('在文中搜索...')
+      fireEvent.change(input, { target: { value: '中文搜索' } })
+      fireEvent.compositionStart(input)
+      fireEvent.keyDown(input, {
+        key: 'Enter',
+        keyCode: 13,
+        isComposing: true
+      })
+      fireEvent.compositionEnd(input)
+      fireEvent.keyUp(input, { key: 'Enter', keyCode: 13 })
+
+      expect(mockRouterPush).not.toHaveBeenCalled()
+      expect(dispatchEventSpy).not.toHaveBeenCalled()
+    } finally {
+      dispatchEventSpy.mockRestore()
+    }
+  })
+
+  it('persists the final font size once after a touch drag', () => {
+    const rafSpy = jest
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation(cb => {
+        cb(0)
+        return 1
+      })
+    const storageSpy = jest.spyOn(Storage.prototype, 'setItem')
+
+    try {
+      render(<PostHeader post={post} siteInfo={{}} />)
+      const slider = screen.getByRole('slider')
+      slider.getBoundingClientRect = () => ({
+        left: 0,
+        width: 100,
+        top: 0,
+        height: 44,
+        right: 100,
+        bottom: 44
+      })
+
+      fireEvent.touchStart(slider, { touches: [{ clientX: 20 }] })
+      fireEvent.touchMove(slider, { touches: [{ clientX: 60 }] })
+      fireEvent.touchMove(slider, { touches: [{ clientX: 90 }] })
+      fireEvent.touchEnd(slider)
+
+      expect(storageSpy).toHaveBeenCalledTimes(1)
+      expect(storageSpy).toHaveBeenCalledWith('heo-article-font-size', '25')
+    } finally {
+      storageSpy.mockRestore()
+      rafSpy.mockRestore()
+    }
+  })
+
   it('updates keyword query with shallow client-side routing when pressing Enter', () => {
     const dispatchEventSpy = jest.spyOn(window, 'dispatchEvent')
     render(<PostHeader post={post} siteInfo={{ pageCover: '/cover.jpg' }} />)

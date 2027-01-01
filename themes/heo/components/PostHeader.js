@@ -75,10 +75,12 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
   const shouldPreconnectHeaderImage = Boolean(
     headerImageOrigin && headerImageOrigin !== documentPreconnectedOrigin
   )
-  const pendingFontSizeRef = useRef(null)
+  const pendingFontSizeRef = useRef(DEFAULT_ARTICLE_FONT_SIZE)
+  const persistedFontSizeRef = useRef(DEFAULT_ARTICLE_FONT_SIZE)
   const fontSizeFrameRef = useRef(null)
   const rangeInputRef = useRef(null)
   const searchInputRef = useRef(null)
+  const isArticleSearchComposingRef = useRef(false)
   const [fontSize, setFontSize] = useState(DEFAULT_ARTICLE_FONT_SIZE)
 
   const postId = post?.id
@@ -94,25 +96,32 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
     } catch {
       saved = DEFAULT_ARTICLE_FONT_SIZE
     }
+    pendingFontSizeRef.current = saved
+    persistedFontSizeRef.current = saved
     setFontSize(saved)
     if (saved !== DEFAULT_ARTICLE_FONT_SIZE) {
       applyArticleFontSizeToDom(saved)
     }
   }, [postId])
 
-  const updateArticleFontSize = useCallback(value => {
-    const nextSize = clampArticleFontSize(value)
-    setFontSize(nextSize)
-    pendingFontSizeRef.current = nextSize
+  const persistArticleFontSize = useCallback(() => {
+    const size = pendingFontSizeRef.current
+    if (persistedFontSizeRef.current === size) return
 
     try {
-      window.localStorage.setItem(
-        ARTICLE_FONT_SIZE_STORAGE_KEY,
-        String(nextSize)
-      )
+      window.localStorage.setItem(ARTICLE_FONT_SIZE_STORAGE_KEY, String(size))
+      persistedFontSizeRef.current = size
     } catch {
       // ignore storage errors in private mode
     }
+  }, [])
+
+  const updateArticleFontSize = useCallback(value => {
+    const nextSize = clampArticleFontSize(value)
+    if (pendingFontSizeRef.current === nextSize) return
+
+    setFontSize(nextSize)
+    pendingFontSizeRef.current = nextSize
 
     if (fontSizeFrameRef.current) return
 
@@ -344,7 +353,10 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
                   type='button'
                   aria-label='减小正文字体'
                   disabled={fontSize <= MIN_ARTICLE_FONT_SIZE}
-                  onClick={() => updateArticleFontSize(fontSize - 1)}
+                  onClick={() => {
+                    updateArticleFontSize(fontSize - 1)
+                    persistArticleFontSize()
+                  }}
                   className='flex h-8 w-8 lg:h-6 lg:w-6 items-center justify-center rounded-full text-white/85 hover:bg-white/15 active:bg-white/25 disabled:opacity-35 transition-colors cursor-pointer'>
                   <i aria-hidden='true' className='fa-solid fa-font text-[10px]' />
                 </button>
@@ -360,6 +372,10 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
                   className='heo-font-slider w-28 h-11 lg:w-20 lg:h-6 cursor-pointer touch-none select-none'
                   onInput={e => updateArticleFontSize(e.currentTarget.value)}
                   onChange={e => updateArticleFontSize(e.currentTarget.value)}
+                  onPointerUp={persistArticleFontSize}
+                  onPointerCancel={persistArticleFontSize}
+                  onKeyUp={persistArticleFontSize}
+                  onBlur={persistArticleFontSize}
                   onTouchStart={e => {
                     const touch = e.touches?.[0]
                     if (touch) updateFontSizeFromClientX(touch.clientX)
@@ -371,12 +387,17 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
                       updateFontSizeFromClientX(touch.clientX)
                     }
                   }}
+                  onTouchEnd={persistArticleFontSize}
+                  onTouchCancel={persistArticleFontSize}
                 />
                 <button
                   type='button'
                   aria-label='增大正文字体'
                   disabled={fontSize >= MAX_ARTICLE_FONT_SIZE}
-                  onClick={() => updateArticleFontSize(fontSize + 1)}
+                  onClick={() => {
+                    updateArticleFontSize(fontSize + 1)
+                    persistArticleFontSize()
+                  }}
                   className='flex h-8 w-8 lg:h-6 lg:w-6 items-center justify-center rounded-full text-white/90 hover:bg-white/15 active:bg-white/25 disabled:opacity-35 transition-colors cursor-pointer'>
                   <i aria-hidden='true' className='fa-solid fa-font text-xs' />
                 </button>
@@ -396,8 +417,19 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
                     placeholder='在文中搜索...'
                     aria-label='在文中搜索'
                     className='w-60 h-11 lg:h-8 lg:w-36 lg:focus:w-48 max-w-[calc(100vw-3rem)] transition-[width,background-color,border-color] duration-200 pl-3.5 pr-12 lg:pr-8 py-2 text-base lg:text-xs appearance-none bg-white/10 focus:bg-white/15 border border-white/20 focus:border-white/40 backdrop-blur-md rounded-full outline-none text-white placeholder:text-white/60'
+                    onCompositionStart={() => {
+                      isArticleSearchComposingRef.current = true
+                    }}
+                    onCompositionEnd={() => {
+                      isArticleSearchComposingRef.current = false
+                    }}
                     onKeyDown={e => {
-                      if (e.key === 'Enter') {
+                      if (
+                        e.key === 'Enter' &&
+                        !e.nativeEvent?.isComposing &&
+                        !isArticleSearchComposingRef.current &&
+                        e.nativeEvent?.keyCode !== 229
+                      ) {
                         e.preventDefault()
                         searchInArticle(e.currentTarget.value)
                       }

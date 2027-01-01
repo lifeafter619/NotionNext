@@ -97,9 +97,13 @@ describe('Comment lifecycle', () => {
     jest.useRealTimers()
   })
 
-  it('waits until the reader approaches comments on long articles', () => {
+  it('prewarms comments on long articles after load and browser idle', () => {
     const realRIC = window.requestIdleCallback
-    window.requestIdleCallback = jest.fn()
+    const idleCallbacks = []
+    window.requestIdleCallback = jest.fn(callback => {
+      idleCallbacks.push(callback)
+      return 0
+    })
 
     render(
       <Comment
@@ -113,15 +117,15 @@ describe('Comment lifecycle', () => {
     act(() => {
       window.dispatchEvent(new Event('load'))
     })
-    expect(window.requestIdleCallback).not.toHaveBeenCalled()
+    expect(window.requestIdleCallback).toHaveBeenCalledTimes(1)
     expect(
       screen.queryByTestId('mock-comment-provider')
     ).not.toBeInTheDocument()
 
     act(() => {
-      observerInstances[0].callback([
-        { isIntersecting: true, target: document.getElementById('comment') }
-      ])
+      idleCallbacks.forEach(callback =>
+        callback({ didTimeout: false, timeRemaining: () => 50 })
+      )
     })
     expect(screen.getByTestId('mock-comment-provider')).toBeInTheDocument()
 

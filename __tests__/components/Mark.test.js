@@ -1,38 +1,15 @@
 import replaceSearchResult from '@/components/Mark'
-import { loadExternalResource } from '@/lib/utils'
-
-jest.mock('@/lib/utils', () => ({
-  loadExternalResource: jest.fn(() => Promise.resolve())
-}))
 
 describe('replaceSearchResult', () => {
   beforeEach(() => {
-    loadExternalResource.mockClear()
     document.body.innerHTML = '<article id="article">hello world</article>'
-    window.Mark = class MockMark {
-      constructor(container) {
-        this.container = container
-      }
-
-      markRegExp(regex, options) {
-        setTimeout(() => {
-          this.container.innerHTML = this.container.textContent.replace(
-            regex,
-            match =>
-              `<${options.element} class="${options.className}">${match}</${options.element}>`
-          )
-          options.done?.()
-        }, 10)
-      }
-    }
   })
 
   afterEach(() => {
-    delete window.Mark
     document.body.innerHTML = ''
   })
 
-  it('waits until mark.js finishes inserting search highlights', async () => {
+  it('inserts search highlights for matching article text', async () => {
     const article = document.getElementById('article')
 
     await replaceSearchResult({
@@ -47,11 +24,7 @@ describe('replaceSearchResult', () => {
     expect(document.querySelectorAll('.search-highlight')).toHaveLength(1)
   })
 
-  it('uses a native highlighter when mark.js is unavailable', async () => {
-    delete window.Mark
-    loadExternalResource.mockRejectedValueOnce(new Error('blocked'))
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
-
+  it('uses the native highlighter for article text', async () => {
     const article = document.getElementById('article')
 
     await replaceSearchResult({
@@ -67,6 +40,84 @@ describe('replaceSearchResult', () => {
     expect(document.querySelector('.search-highlight')).toHaveTextContent(
       'hello'
     )
-    warnSpy.mockRestore()
+  })
+
+  it('only allocates highlight fragments for text nodes that match', async () => {
+    const container = document.createElement('div')
+    container.innerHTML =
+      '<p>first unrelated paragraph</p><p>needle</p><p>last unrelated paragraph</p>'
+    const done = jest.fn()
+    const fragmentSpy = jest.spyOn(document, 'createDocumentFragment')
+
+    try {
+      const result = await replaceSearchResult({
+        doms: container,
+        search: 'needle',
+        target: { element: 'mark', className: 'search-highlight', done }
+      })
+
+      expect(result).toBe(1)
+      expect(container.querySelector('mark')).toHaveTextContent('needle')
+      expect(fragmentSpy).toHaveBeenCalledTimes(1)
+      expect(done).toHaveBeenCalledWith(1)
+    } finally {
+      fragmentSpy.mockRestore()
+    }
+  })
+
+  it('keeps existing callers synchronous unless yielding is requested', async () => {
+    const article = document.getElementById('article')
+    const result = replaceSearchResult({
+      doms: article,
+      search: 'hello',
+      target: { element: 'span', className: 'search-highlight' }
+    })
+
+    expect(document.querySelectorAll('.search-highlight')).toHaveLength(1)
+    await result
+  })
+
+  it('yields between batches for large articles when requested', async () => {
+    const article = document.getElementById('article')
+    article.innerHTML = Array.from(
+      { length: 5 },
+      (_, index) => `<p>${index === 4 ? 'needle' : `text ${index}`}</p>`
+    ).join('')
+    const setTimeoutSpy = jest.spyOn(window, 'setTimeout')
+
+    try {
+      await replaceSearchResult({
+        doms: article,
+        search: 'needle',
+        target: { element: 'span', className: 'search-highlight' },
+        yieldEvery: 2
+      })
+
+      expect(setTimeoutSpy).toHaveBeenCalledTimes(2)
+      expect(document.querySelectorAll('.search-highlight')).toHaveLength(1)
+    } finally {
+      setTimeoutSpy.mockRestore()
+    }
+  })
+
+  it('stops between batches when the current search is cancelled', async () => {
+    const article = document.getElementById('article')
+    article.innerHTML = Array.from(
+      { length: 5 },
+      (_, index) => `<p>${index === 4 ? 'needle' : `text ${index}`}</p>`
+    ).join('')
+    let checkpoints = 0
+
+    const result = await replaceSearchResult({
+      doms: article,
+      search: 'needle',
+      target: { element: 'span', className: 'search-highlight' },
+      yieldEvery: 2,
+      shouldContinue: () => ++checkpoints < 2
+    })
+
+    expect(result).toBe(0)
+    expect(checkpoints).toBe(2)
+    expect(document.querySelectorAll('.search-highlight')).toHaveLength(0)
   })
 })

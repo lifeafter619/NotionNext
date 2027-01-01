@@ -223,7 +223,7 @@ html.dark,
   flex-direction: column;
   align-items: flex-start;
   content-visibility: auto;
-  contain-intrinsic-size: auto 1800px;
+  contain-intrinsic-size: auto 600px;
 }
 
 .notion > .notion-section-chunk > * {

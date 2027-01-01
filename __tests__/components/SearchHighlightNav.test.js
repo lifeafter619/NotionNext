@@ -53,10 +53,46 @@ describe('SearchHighlightNav', () => {
     expect(screen.getByText('未找到匹配')).toBeInTheDocument()
   })
 
+  it('preserves a literal percent-encoded sequence already parsed by the router', async () => {
+    mockRouterQuery = { keyword: 'foo%20bar' }
+    mockRouterAsPath = '/post?keyword=foo%2520bar'
+
+    render(<SearchHighlightNav />)
+
+    await act(async () => {
+      jest.advanceTimersByTime(1000)
+      await Promise.resolve()
+    })
+
+    expect(mockReplaceSearchResult).toHaveBeenCalledWith(
+      expect.objectContaining({ search: 'foo%20bar' })
+    )
+  })
+
   it('shows the number of matches after article text is highlighted', async () => {
     mockRouterQuery = { keyword: 'needle' }
     document.body.innerHTML =
       '<article id="notion-article">A needle appears here.</article>'
+    mockReplaceSearchResult.mockImplementation(async ({ doms }) => {
+      doms.innerHTML =
+        'A <span class="search-highlight">needle</span> appears here.'
+    })
+
+    render(<SearchHighlightNav initialKeyword='needle' />)
+
+    await act(async () => {
+      jest.advanceTimersByTime(1000)
+      await Promise.resolve()
+    })
+
+    expect(screen.getByText('内容定位')).toBeInTheDocument()
+    expect(screen.getByText('1')).toBeInTheDocument()
+    expect(mockScrollIntoView).toHaveBeenCalled()
+  })
+
+  it('scrolls to the first result for a keyword from the initial URL', async () => {
+    mockRouterQuery = { keyword: 'needle' }
+    mockRouterAsPath = '/post?keyword=needle'
     mockReplaceSearchResult.mockImplementation(async ({ doms }) => {
       doms.innerHTML =
         'A <span class="search-highlight">needle</span> appears here.'
@@ -69,9 +105,60 @@ describe('SearchHighlightNav', () => {
       await Promise.resolve()
     })
 
-    expect(screen.getByText('内容定位')).toBeInTheDocument()
-    expect(screen.getByText('1')).toBeInTheDocument()
+    expect(screen.getByText('1/1')).toBeInTheDocument()
+    expect(document.querySelector('.search-highlight')).toHaveClass('ring-2')
     expect(mockScrollIntoView).toHaveBeenCalled()
+  })
+
+  it('scrolls through the containing article chunk before the first result', async () => {
+    mockRouterQuery = { keyword: 'needle' }
+    mockRouterAsPath = '/post?keyword=needle'
+    mockReplaceSearchResult.mockImplementation(async ({ doms }) => {
+      doms.innerHTML =
+        '<div class="notion-section-chunk"><span class="search-highlight">needle</span></div>'
+    })
+    const rafSpy = jest
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation(callback => {
+        callback(0)
+        return 1
+      })
+
+    try {
+      render(<SearchHighlightNav initialKeyword='needle' />)
+
+      await act(async () => {
+        jest.advanceTimersByTime(1000)
+        await Promise.resolve()
+      })
+
+      expect(mockScrollIntoView.mock.calls).toEqual([
+        [{ behavior: 'auto', block: 'start' }],
+        [{ behavior: 'smooth', block: 'center' }]
+      ])
+    } finally {
+      rafSpy.mockRestore()
+    }
+  })
+
+  it('keeps long-article URL matches highlighted without a cold-load scroll', async () => {
+    mockRouterQuery = { keyword: 'needle' }
+    mockRouterAsPath = '/post?keyword=needle'
+    mockReplaceSearchResult.mockImplementation(async ({ doms }) => {
+      doms.innerHTML =
+        '<div class="notion-section-chunk"><span class="search-highlight">needle</span></div>'
+    })
+
+    render(<SearchHighlightNav />)
+
+    await act(async () => {
+      jest.advanceTimersByTime(1000)
+      await Promise.resolve()
+    })
+
+    expect(screen.getByText('1/1')).toBeInTheDocument()
+    expect(document.querySelector('.search-highlight')).toHaveClass('ring-2')
+    expect(mockScrollIntoView).not.toHaveBeenCalled()
   })
 
   it('starts article search from the browser search event', async () => {
@@ -100,6 +187,7 @@ describe('SearchHighlightNav', () => {
 
     expect(screen.getByText('内容定位')).toBeInTheDocument()
     expect(screen.getByText('1')).toBeInTheDocument()
+    expect(mockScrollIntoView).toHaveBeenCalled()
   })
 
   it('clears a browser event keyword when navigating to another route', async () => {

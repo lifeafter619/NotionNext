@@ -203,7 +203,8 @@ describe('Zero-hydration static Notion HTML engine', () => {
           : `<div class="notion-text" data-idx="${i}">Paragraph ${i}</div>`
       )
     }
-    const longHtml = `<article class="notion notion-page">${blocks.join('')}</article>`
+    const preload = '<link rel="preload" as="image" href="/first-image.webp"/>'
+    const longHtml = `${preload}<article class="notion notion-page">${blocks.join('')}</article>`
     const chunked = chunkNotionArticleHtml(longHtml, {
       minChildren: 20,
       initialUnwrapped: 10,
@@ -212,7 +213,7 @@ describe('Zero-hydration static Notion HTML engine', () => {
 
     const chunkMatches = chunked.match(/<div class="notion-section-chunk">/g) || []
     expect(chunkMatches.length).toBe(2)
-    expect(chunked.startsWith('<article class="notion notion-page"><div class="notion-viewport"></div><hr class="notion-hr"/>')).toBe(true)
+    expect(chunked.startsWith(`${preload}<article class="notion notion-page"><div class="notion-viewport"></div><hr class="notion-hr"/>`)).toBe(true)
     expect(chunked.endsWith('</article>')).toBe(true)
 
     const host = document.createElement('div')

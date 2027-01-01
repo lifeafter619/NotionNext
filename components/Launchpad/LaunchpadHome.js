@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import TanglyMatrixBar from '@/components/TanglyMatrixBar'
 import LemonOverlayModal from '@/components/Billing/LemonOverlay'
@@ -303,20 +304,25 @@ function LaunchpadWorkspace() {
               标品即买即用自动发码，代部署与诊断由官方团队确定性交付。
             </p>
           </div>
-          <a
+          <Link
             href='/orders/lookup'
+            prefetch={false}
             className='inline-flex shrink-0 items-center rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-[#f2f0eb] hover:border-[#ff5a1f]/50 hover:text-[#ff8a5b]'
           >
             📦 找回已购订单 →
-          </a>
+          </Link>
         </div>
 
         {purchasedToast && (
           <div className='mb-6 rounded-2xl border border-[#ff5a1f]/40 bg-[#ff5a1f]/15 p-4 text-sm text-[#ffb08f]'>
             ✅ 订单 #{purchasedToast.orderId || '已受理'} 支付成功！可前往{' '}
-            <a href='/orders/lookup' className='font-bold underline'>
+            <Link
+              href='/orders/lookup'
+              prefetch={false}
+              className='font-bold underline'
+            >
               /orders/lookup
-            </a>{' '}
+            </Link>{' '}
             提取源码套件或报告凭证。
           </div>
         )}
@@ -875,9 +881,13 @@ function LaunchpadWorkspace() {
             NotionNext 文档
           </a>
           <span>·</span>
-          <a href='/orders/lookup' className='hover:text-[#f2f0eb]'>
+          <Link
+            href='/orders/lookup'
+            prefetch={false}
+            className='hover:text-[#f2f0eb]'
+          >
             📦 已购订单提取
-          </a>
+          </Link>
         </div>
       </footer>
 

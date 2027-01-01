@@ -5,12 +5,7 @@ import replaceSearchResult from '@/components/Mark'
 function normalizeKeyword(keyword) {
   const value = Array.isArray(keyword) ? keyword[0] : keyword
   if (!value) return ''
-
-  try {
-    return decodeURIComponent(String(value)).trim()
-  } catch {
-    return String(value).trim()
-  }
+  return String(value).trim()
 }
 
 function getPathnameFromAsPath(asPath) {
@@ -76,13 +71,17 @@ export default function SearchHighlightNav({ initialKeyword = '' } = {}) {
 
   const containerRef = useRef(null)
   const mobileInputRef = useRef(null)
+  const hasUserSearchRef = useRef(Boolean(initialKeyword))
   const prevPathnameRef = useRef(getPathnameFromAsPath(router.asPath))
 
   useEffect(() => {
     const normalized = normalizeKeyword(initialKeyword)
     if (normalized) {
+      hasUserSearchRef.current = true
       setEventKeyword(normalized)
       setSearchNonce(n => n + 1)
+    } else {
+      hasUserSearchRef.current = false
     }
   }, [initialKeyword])
 
@@ -90,6 +89,7 @@ export default function SearchHighlightNav({ initialKeyword = '' } = {}) {
     const handleArticleSearch = event => {
       const next = normalizeKeyword(event.detail?.keyword)
       if (!next) return
+      hasUserSearchRef.current = true
       setEventKeyword(next)
       setSearchNonce(n => n + 1)
     }
@@ -127,7 +127,17 @@ export default function SearchHighlightNav({ initialKeyword = '' } = {}) {
     highlights.forEach(el => el.classList.remove(...ACTIVE_HIGHLIGHT_CLASSES))
     target.classList.add(...ACTIVE_HIGHLIGHT_CLASSES)
 
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const articleChunk = target.closest('.notion-section-chunk')
+    if (articleChunk) {
+      articleChunk.scrollIntoView({ behavior: 'auto', block: 'start' })
+      window.requestAnimationFrame(() => {
+        if (target.isConnected) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }
+      })
+    } else {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
     setCurrentMatchIndex(index)
   }, [])
 
@@ -169,6 +179,8 @@ export default function SearchHighlightNav({ initialKeyword = '' } = {}) {
       replaceSearchResult({
         doms: article,
         search: keyword,
+        yieldEvery: 120,
+        shouldContinue: () => !cancelled,
         target: {
           element: 'span',
           className: HIGHLIGHT_CLASS
@@ -181,7 +193,14 @@ export default function SearchHighlightNav({ initialKeyword = '' } = {}) {
           setIsSearching(false)
 
           if (highlights.length > 0) {
-            scrollToMatch(0)
+            if (
+              hasUserSearchRef.current ||
+              !article.querySelector('.notion-section-chunk')
+            ) {
+              scrollToMatch(0)
+            } else {
+              highlights[0].classList.add(...ACTIVE_HIGHLIGHT_CLASSES)
+            }
           }
         })
         .catch(e => {
@@ -211,6 +230,7 @@ export default function SearchHighlightNav({ initialKeyword = '' } = {}) {
     rawValue => {
       const next = normalizeKeyword(rawValue)
       if (!next) return
+      hasUserSearchRef.current = true
       mobileInputRef.current?.blur?.()
       setEventKeyword(next)
       setSearchNonce(n => n + 1)

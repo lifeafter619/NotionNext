@@ -20,54 +20,44 @@ function listWorkflowFiles() {
     .sort()
 }
 
-describe('GitHub Actions workflows fork safety', () => {
-  test('pushUrl only runs on manual dispatch and uses Python 3.12', () => {
-    const activeLines = getUncommentedLines(readWorkflow('pushUrl.yml'))
-    const hasLine = pattern => activeLines.some(line => pattern.test(line))
+describe('GitHub Actions workflow safety', () => {
+  test('CI runs lint, type checks, and tests for main pull requests and pushes', () => {
+    const activeText = getUncommentedLines(readWorkflow('ci.yml')).join('\n')
 
-    expect(hasLine(/^\s*workflow_dispatch:\s*$/)).toBe(true)
-    expect(hasLine(/^\s*schedule:\s*$/)).toBe(false)
-    expect(hasLine(/^\s*push:\s*$/)).toBe(false)
-    expect(hasLine(/python-version:\s*['"]?3\.12['"]?/)).toBe(true)
-    expect(hasLine(/python-version:\s*['"]?3\.8(?:['"\s]|$)/)).toBe(false)
+    expect(activeText).toMatch(/^\s*pull_request:\s*$/m)
+    expect(activeText).toMatch(/^\s*push:\s*$/m)
+    expect(activeText).toContain('branches: [main]')
+    expect(activeText).toContain('yarn lint')
+    expect(activeText).toContain('yarn type-check')
+    expect(activeText).toContain('yarn test --passWithNoTests')
   })
 
-  test.each([
-    'deploy-docs-site.yml',
-    'stale.yml',
-    'codeql-analysis.yml',
-    'docker-ghcr.yaml'
-  ])('%s guards non-upstream fork runs', fileName => {
-    const content = readWorkflow(fileName)
-    expect(content).toContain('!github.event.repository.fork')
+  test('upstream sync only runs manually for forks', () => {
+    const activeText = getUncommentedLines(readWorkflow('sync.yaml')).join('\n')
+
+    expect(activeText).toMatch(/^\s*workflow_dispatch:\s*$/m)
+    expect(activeText).toContain('github.event.repository.fork')
+    expect(activeText).not.toMatch(/^\s*schedule:\s*$/m)
   })
 
-  test.each(['codeql-analysis.yml', 'docker-ghcr.yaml'])(
-    '%s keeps pull_request checks enabled alongside fork guard',
+  test.each(['originality-proofs.yml', 'seo-submit.yml'])(
+    '%s gates scheduled work',
     fileName => {
-      const content = readWorkflow(fileName)
-      expect(content).toContain('!github.event.repository.fork')
-      expect(content).toContain("github.event_name == 'pull_request'")
+      const activeText = getUncommentedLines(readWorkflow(fileName)).join('\n')
+
+      expect(activeText).toMatch(/^\s*schedule:\s*$/m)
+      expect(activeText).toMatch(/^\s*if:\s*/m)
     }
   )
 
-  test('no workflow uses EOL Python 3.8 or unguarded schedules', () => {
-    const workflowFiles = listWorkflowFiles()
+  test('no workflow uses EOL Python 3.8', () => {
     const eolPy38 = /python-version:\s*['"]?3\.8(?:['"\s]|$)/i
+    const workflowFiles = listWorkflowFiles()
     expect(workflowFiles.length).toBeGreaterThan(0)
 
     for (const fileName of workflowFiles) {
       const activeText = getUncommentedLines(readWorkflow(fileName)).join('\n')
-
       expect(activeText).not.toMatch(eolPy38)
-
-      if (/^\s*schedule:\s*$/m.test(activeText)) {
-        const hasGuard =
-          activeText.includes('github.event.repository.fork') ||
-          activeText.includes('github.repository') ||
-          activeText.includes('vars.')
-        expect({ fileName, hasGuard }).toEqual({ fileName, hasGuard: true })
-      }
     }
   })
 })

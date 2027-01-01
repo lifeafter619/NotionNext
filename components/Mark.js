@@ -2,19 +2,19 @@ function escapeSearchKeyword(search) {
   return String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+const IGNORED_TEXT_TAGS = new Set([
+  'SCRIPT',
+  'STYLE',
+  'TEXTAREA',
+  'INPUT',
+  'NOSCRIPT'
+])
+
 function shouldSkipTextNode(node) {
   const parent = node.parentElement
   if (!parent) return true
   if (parent.closest('.search-highlight')) return true
-
-  const ignoredTags = new Set([
-    'SCRIPT',
-    'STYLE',
-    'TEXTAREA',
-    'INPUT',
-    'NOSCRIPT'
-  ])
-  return ignoredTags.has(parent.tagName)
+  return IGNORED_TEXT_TAGS.has(parent.tagName)
 }
 
 function markTextNode(node, regex, target) {
@@ -23,12 +23,14 @@ function markTextNode(node, regex, target) {
   const text = node.nodeValue || ''
   regex.lastIndex = 0
 
-  let match
+  let match = regex.exec(text)
+  if (!match) return 0
+
   let lastIndex = 0
   let count = 0
   const fragment = document.createDocumentFragment()
 
-  while ((match = regex.exec(text))) {
+  while (match) {
     const matchText = match[0]
     if (!matchText) break
 
@@ -45,9 +47,8 @@ function markTextNode(node, regex, target) {
 
     count += 1
     lastIndex = match.index + matchText.length
+    match = regex.exec(text)
   }
-
-  if (count < 1) return 0
 
   if (lastIndex < text.length) {
     fragment.appendChild(document.createTextNode(text.slice(lastIndex)))
@@ -57,7 +58,12 @@ function markTextNode(node, regex, target) {
   return count
 }
 
-function markContainerNative(container, regex, target) {
+async function markContainerNative(
+  container,
+  regex,
+  target,
+  { yieldEvery = 0, shouldContinue } = {}
+) {
   if (!container) return 0
   if (typeof container.normalize === 'function') {
     container.normalize()
@@ -70,21 +76,40 @@ function markContainerNative(container, regex, target) {
     textNodes.push(walker.currentNode)
   }
 
-  const totalMatches = textNodes.reduce(
-    (count, node) => count + markTextNode(node, regex, target),
-    0
-  )
+  let totalMatches = 0
+  for (let index = 0; index < textNodes.length; index += 1) {
+    if (
+      yieldEvery > 0 &&
+      index % yieldEvery === 0 &&
+      shouldContinue &&
+      !shouldContinue()
+    ) {
+      return 0
+    }
+
+    totalMatches += markTextNode(textNodes[index], regex, target)
+
+    if (
+      yieldEvery > 0 &&
+      (index + 1) % yieldEvery === 0 &&
+      index + 1 < textNodes.length
+    ) {
+      await new Promise(resolve => window.setTimeout(resolve, 0))
+    }
+  }
 
   target?.done?.(totalMatches)
   return totalMatches
 }
 
-/**
- * Highlights search keywords in DOM synchronously via native TreeWalker.
- * Avoids external CDN script loading timeouts and idle delays so first-click
- * in-article searches highlight immediately.
- */
-export default async function replaceSearchResult({ doms, search, target }) {
+/** Highlights article text with a native TreeWalker, yielding only when requested. */
+export default async function replaceSearchResult({
+  doms,
+  search,
+  target,
+  yieldEvery = 0,
+  shouldContinue
+}) {
   if (!doms || !search || !target || typeof window === 'undefined') {
     return 0
   }
@@ -101,18 +126,31 @@ export default async function replaceSearchResult({ doms, search, target }) {
       typeof HTMLCollection !== 'undefined' &&
       doms instanceof HTMLCollection
     ) {
-      return Array.from(doms).map(container =>
-        markContainerNative(container, regex, target)
+      return await Promise.all(
+        Array.from(doms, container =>
+          markContainerNative(container, regex, target, {
+            yieldEvery,
+            shouldContinue
+          })
+        )
       )
     }
 
     if (Array.isArray(doms)) {
-      return doms.map(container =>
-        markContainerNative(container, regex, target)
+      return await Promise.all(
+        doms.map(container =>
+          markContainerNative(container, regex, target, {
+            yieldEvery,
+            shouldContinue
+          })
+        )
       )
     }
 
-    return markContainerNative(doms, regex, target)
+    return await markContainerNative(doms, regex, target, {
+      yieldEvery,
+      shouldContinue
+    })
   } catch (error) {
     console.error('Search highlight failed:', error)
     return 0
