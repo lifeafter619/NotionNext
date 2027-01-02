@@ -42,7 +42,7 @@ export const createThemeLayoutWrapper =
 
     const ThemeLayoutSlot = props => {
       const { __layoutName, ...rest } = props || {}
-      const targetLayoutName = fixedLayoutName || __layoutName
+      const targetLayoutName = fixedLayoutName || __layoutName || 'LayoutBase'
       const Comp =
         getThemeExport(mod, targetLayoutName) ||
         getThemeExport(mod, 'LayoutSlug') ||
@@ -68,7 +68,7 @@ export const THEME_BASE_LOADERS = {
 const heoPostListLoader = dynamic(
   () =>
     import('@/themes/heo/layouts/LayoutPostList').then(
-      createThemeLayoutWrapper('heo', 'LayoutPostList', EmptyPageLayout)
+      createThemeLayoutWrapper('heo', null, EmptyPageLayout)
     ),
   { ssr: true, loading: DefaultLayoutLoading }
 )

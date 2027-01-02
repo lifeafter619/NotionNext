@@ -72,10 +72,14 @@ function getTopFieldBreakdown(jsonFile) {
   }
 }
 
-function extractObjectKeys(source, exportName) {
-  const anchor = `export const ${exportName} = {`
+function extractObjectKeys(source, exportName, seen = new Set()) {
+  if (seen.has(exportName)) return null
+  seen.add(exportName)
+
+  const anchors = [`export const ${exportName} = {`, `const ${exportName} = {`]
+  const anchor = anchors.find(value => source.includes(value))
+  if (!anchor) return null
   const start = source.indexOf(anchor)
-  if (start < 0) return null
   const bodyStart = start + anchor.length
   let depth = 1
   let end = bodyStart
@@ -92,13 +96,19 @@ function extractObjectKeys(source, exportName) {
   while ((match = re.exec(body))) {
     keys.push(match[1] || match[2] || match[3])
   }
+  const spreadRe = /\.\.\.([a-zA-Z_$][\w$]*)/g
+  while ((match = spreadRe.exec(body))) {
+    const spreadKeys = extractObjectKeys(source, match[1], seen)
+    if (spreadKeys) keys.push(...spreadKeys)
+  }
   return keys
 }
 
 function extractArrayStrings(source, exportName) {
-  const anchor = `export const ${exportName} = [`
+  const anchors = [`export const ${exportName} = [`, `const ${exportName} = [`]
+  const anchor = anchors.find(value => source.includes(value))
+  if (!anchor) return null
   const start = source.indexOf(anchor)
-  if (start < 0) return null
   const end = source.indexOf(']', start + anchor.length)
   if (end < 0) return null
   const body = source.slice(start + anchor.length, end)
@@ -110,6 +120,7 @@ function runRegistryCheck() {
   const themesDir = path.join(projectRoot, 'themes')
   const registryPath = path.join(themesDir, 'themeRegistry.js')
   const themeEntryPath = path.join(themesDir, 'theme.js')
+  const themeConfigPath = path.join(projectRoot, 'conf', 'theme.config.js')
 
   if (!fs.existsSync(registryPath)) {
     return ['Missing themes/themeRegistry.js']
@@ -121,13 +132,43 @@ function runRegistryCheck() {
     .map(entry => entry.name)
     .sort()
   const registrySource = fs.readFileSync(registryPath, 'utf8')
-  const registeredThemes = extractArrayStrings(
-    registrySource,
-    'REGISTERED_THEMES'
-  )
+  const themeConfigSource = fs.readFileSync(themeConfigPath, 'utf8')
+  const registeredThemes = extractArrayStrings(themeConfigSource, 'THEMES')
+  if (!/export const REGISTERED_THEMES = THEMES\b/.test(registrySource)) {
+    failures.push(
+      'REGISTERED_THEMES must use the shared conf/theme.config.js list'
+    )
+  }
   const baseKeys = extractObjectKeys(registrySource, 'THEME_BASE_LOADERS')
   const pageKeys = extractObjectKeys(registrySource, 'THEME_PAGE_LOADERS')
+  const indexKeys = extractObjectKeys(registrySource, 'THEME_INDEX_LOADERS')
   const configKeys = extractObjectKeys(registrySource, 'THEME_CONFIG_LOADERS')
+
+  if (!registeredThemes) {
+    failures.push(
+      'Could not parse REGISTERED_THEMES in themes/themeRegistry.js'
+    )
+  }
+  const registeredSet = new Set(registeredThemes || [])
+  const missingThemeFolders = [...registeredSet].filter(
+    name => !diskThemes.includes(name)
+  )
+  if (missingThemeFolders.length) {
+    failures.push(
+      `REGISTERED_THEMES missing folders: ${missingThemeFolders.join(', ')}`
+    )
+  }
+  const unregisteredThemeFolders = diskThemes.filter(
+    name => !registeredSet.has(name)
+  )
+  if (unregisteredThemeFolders.length) {
+    failures.push(
+      `Theme folders missing from THEMES: ${unregisteredThemeFolders.join(', ')}`
+    )
+  }
+  if (registeredThemes && registeredThemes.length !== registeredSet.size) {
+    failures.push('REGISTERED_THEMES contains duplicate theme keys')
+  }
 
   const compareSet = (label, actual) => {
     if (!actual) {
@@ -135,28 +176,32 @@ function runRegistryCheck() {
       return
     }
     const actualSet = new Set(actual)
-    const diskSet = new Set(diskThemes)
-    const missing = diskThemes.filter(name => !actualSet.has(name))
-    const extra = [...actualSet].filter(name => !diskSet.has(name))
+    const missing = [...registeredSet].filter(name => !actualSet.has(name))
+    const extra = [...actualSet].filter(name => !registeredSet.has(name))
     if (missing.length) failures.push(`${label} missing: ${missing.join(', ')}`)
-    if (extra.length) failures.push(`${label} extra: ${extra.join(', ')}`)
+    if (extra.length)
+      failures.push(`${label} has unregistered themes: ${extra.join(', ')}`)
     if (actual.length !== actualSet.size) {
       failures.push(`${label} contains duplicate theme keys`)
     }
   }
 
-  compareSet('REGISTERED_THEMES', registeredThemes)
   compareSet('THEME_BASE_LOADERS', baseKeys)
   compareSet('THEME_PAGE_LOADERS', pageKeys)
+  compareSet('THEME_INDEX_LOADERS', indexKeys)
   compareSet('THEME_CONFIG_LOADERS', configKeys)
 
   if (/import\s*\(\s*`/.test(registrySource)) {
-    failures.push('themes/themeRegistry.js must not use template-string dynamic import()')
+    failures.push(
+      'themes/themeRegistry.js must not use template-string dynamic import()'
+    )
   }
   if (fs.existsSync(themeEntryPath)) {
     const themeSource = fs.readFileSync(themeEntryPath, 'utf8')
     if (/import\s*\(\s*`/.test(themeSource)) {
-      failures.push('themes/theme.js must not use template-string dynamic import()')
+      failures.push(
+        'themes/theme.js must not use template-string dynamic import()'
+      )
     }
     if (/\bdynamic\s*\(/.test(themeSource)) {
       failures.push('themes/theme.js must not call next/dynamic() at runtime')
@@ -259,7 +304,9 @@ function runSsrCheck() {
     isHomeRoute(routeFromFile(htmlDir, file, '.html'))
   )
   if (!indexFile) {
-    failures.push(`Missing home HTML (index.html or locale home) under ${htmlDir}`)
+    failures.push(
+      `Missing home HTML (index.html or locale home) under ${htmlDir}`
+    )
   }
 
   const manifestMap = loadManifestModuleNames()
@@ -316,13 +363,11 @@ function runSsrCheck() {
           const normalizedExpectTheme = String(expectTheme).trim().toLowerCase()
           const matchedThemes = dynamicIds.flatMap(id => {
             const list = manifestMap.get(String(id)) || [String(id)]
-            return list
-              .map(extractThemeFromRegistryKey)
-              .filter(Boolean)
+            return list.map(extractThemeFromRegistryKey).filter(Boolean)
           })
           const uniqueThemes = [...new Set(matchedThemes)]
-          const resolvedFallback = dynamicIds.map(
-            id => (manifestMap.get(String(id)) || [String(id)]).join('|')
+          const resolvedFallback = dynamicIds.map(id =>
+            (manifestMap.get(String(id)) || [String(id)]).join('|')
           )
           if (!uniqueThemes.includes(normalizedExpectTheme)) {
             issues.push(
@@ -372,7 +417,9 @@ function runPageDataBudget() {
     name => name.endsWith('.json') && !name.endsWith('.js.nft.json')
   )
   if (!files.length) {
-    console.error(`No page-data JSON files found in ${pagesDir}. Run \`yarn build\` first.`)
+    console.error(
+      `No page-data JSON files found in ${pagesDir}. Run \`yarn build\` first.`
+    )
     return { exitCode: 1, failures: ['No page-data JSON files found'] }
   }
 
@@ -432,7 +479,10 @@ function runPageDataBudget() {
 function main() {
   const allFailures = []
   const onlyAuxiliaryChecks =
-    (checkRegistry || checkSsr) && !customDir && !failOnBudget && !args.includes('--budget')
+    (checkRegistry || checkSsr) &&
+    !customDir &&
+    !failOnBudget &&
+    !args.includes('--budget')
 
   if (checkRegistry) {
     allFailures.push(...runRegistryCheck())

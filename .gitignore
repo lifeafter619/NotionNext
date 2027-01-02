@@ -12,6 +12,8 @@
 
 # next.js
 /.next/
+/.next-audit*/
+/.playwright-mcp/
 /out/
 
 # vitepress (docs site)

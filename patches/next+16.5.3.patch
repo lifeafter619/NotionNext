@@ -1,0 +1,17 @@
+diff --git a/node_modules/next/dist/build/webpack/plugins/react-loadable-plugin.js b/node_modules/next/dist/build/webpack/plugins/react-loadable-plugin.js
+index 3e241e9..5266514 100644
+--- a/node_modules/next/dist/build/webpack/plugins/react-loadable-plugin.js
++++ b/node_modules/next/dist/build/webpack/plugins/react-loadable-plugin.js
+@@ -114,8 +114,11 @@ function buildManifest(_compiler, compilation, projectSrcDir, dev, shouldCreateD
+                 // next/dynamic so they are loaded by the same technique
+                 // add the id and files to the manifest
+                 const id = dev ? key : getModuleId(compilation, module);
++                // A shared dynamic import key may exist in both router layers.
++                const manifestId =
++                    originModule.layer === 'app-pages-browser' && manifest[key] ? manifest[key].id : id;
+                 manifest[key] = {
+-                    id,
++                    id: manifestId,
+                     files: Array.from(files)
+                 };
+             }

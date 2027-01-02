@@ -1,6 +1,7 @@
 import BLOG, { LAYOUT_MAPPINGS } from '@/blog.config'
 import { THEMES } from '@/conf/theme.config'
 import { useRouter } from 'next/router'
+import { useEffect, useState } from 'react'
 import { getQueryParam, getQueryVariable } from '../lib/utils'
 import { getLayoutLoading } from './themeLoading'
 import {
@@ -77,6 +78,29 @@ export const resolveActiveTheme = ({
     }
   }
   return normalizeThemeName(notionConfig?.THEME || fallbackTheme || BLOG.THEME)
+}
+
+/**
+ * Static pages do not know their full URL during prerendering. Keep the
+ * server and first client render on the configured theme, then read asPath.
+ */
+export const useHydratedRouterPath = router => {
+  const [asPath, setAsPath] = useState()
+
+  useEffect(() => {
+    if (!router?.isReady) return undefined
+
+    const syncThemePath = () => {
+      const nextPath = router.asPath
+      setAsPath(getQueryParam(nextPath, 'theme') ? nextPath : undefined)
+    }
+
+    syncThemePath()
+    router.events?.on('routeChangeComplete', syncThemePath)
+    return () => router.events?.off('routeChangeComplete', syncThemePath)
+  }, [router?.asPath, router?.events, router?.isReady])
+
+  return asPath
 }
 
 /**
@@ -164,8 +188,9 @@ export const DynamicLayout = props => {
  */
 export const useLayoutByTheme = ({ layoutName, theme, notionConfig }) => {
   const router = useRouter()
+  const asPath = useHydratedRouterPath(router)
   const resolvedTheme = resolveActiveTheme({
-    asPath: router?.asPath,
+    asPath,
     notionConfig,
     fallbackTheme: theme
   })

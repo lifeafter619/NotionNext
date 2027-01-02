@@ -10,7 +10,11 @@ import { checkSlugHasNoSlash } from '@/lib/utils/post'
 import { DynamicLayout } from '@/themes/theme'
 import { useRouter } from 'next/router'
 import PropTypes from 'prop-types'
-import { getStaticPathsBase } from '@/lib/build/staticPaths'
+import {
+  decodeStaticRouteSegment,
+  encodeStaticRouteSegment,
+  getStaticPathsBase
+} from '@/lib/build/staticPaths'
 import { isExport } from '@/lib/utils/buildMode'
 
 const isStaticExport = process.env.EXPORT === 'true'
@@ -65,7 +69,9 @@ export async function getStaticPaths() {
   return getStaticPathsBase({
     from: 'slug-paths',
     filterFn: row => checkSlugHasNoSlash(row),
-    mapPageToParams: row => ({ params: { prefix: row.slug } })
+    mapPageToParams: row => ({
+      params: { prefix: encodeStaticRouteSegment(row.slug) }
+    })
   })
 }
 
@@ -75,7 +81,7 @@ export async function getStaticProps({ params: { prefix }, locale, revalidateRea
   )
   const props = compileStaticArticleProps(
     await resolvePostProps({
-      prefix,
+      prefix: isStaticExport ? decodeStaticRouteSegment(prefix) : prefix,
       locale,
       revalidateReason
     })

@@ -1,6 +1,14 @@
 import Link from 'next/link'
 import { siteConfig } from '@/lib/config'
+import { prefetchRoute } from '@/lib/utils/routePrefetch'
+import { encodeStaticRouteHref } from '@/lib/sitemap-utils'
 import { useRouter } from 'next/router'
+import { useCallback, useEffect, useRef } from 'react'
+
+const HOVER_PREFETCH_DELAY_MS = 60
+let cachedSiteLink = null
+let cachedSiteOrigin = null
+let cachedValidBaseUrl = 'https://notionnext.local/'
 
 // 过滤 <a> 标签不能识别的 props
 const filterDOMProps = props => {
@@ -43,13 +51,33 @@ const filterLinkProps = props => {
 // utm 等一次性参数会被复制到页面上所有内链并无限传播
 const PERSISTED_QUERY_KEYS = ['theme', 'locale', 'lang', 'lite']
 
-const SmartLink = ({ href, children, prefetch, ...rest }) => {
+const SmartLink = ({
+  href,
+  children,
+  prefetch,
+  onMouseEnter,
+  onMouseLeave,
+  onMouseDown,
+  onFocus,
+  onTouchStart,
+  ...rest
+}) => {
   const LINK = siteConfig('LINK')
   const router = useRouter()
+  const hoverTimerRef = useRef(null)
   const shouldPrefetch = normalizeBoolean(
     prefetch,
     normalizeBoolean(siteConfig('PREFETCH_LINKS', false), false)
   )
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimerRef.current) {
+        clearTimeout(hoverTimerRef.current)
+        hoverTimerRef.current = null
+      }
+    }
+  }, [])
 
   // 获取 URL 字符串用于判断是否是外链
   let urlString = ''
@@ -122,6 +150,76 @@ const SmartLink = ({ href, children, prefetch, ...rest }) => {
     }
   }
 
+  const isInternalLink = !isExternal && !isDirectProtocol && !isBlockedProtocol
+
+  // 内部链接（可为对象形式）
+  const mergedHref = isInternalLink
+    ? typeof href === 'string'
+      ? mergePreservedQueryForStringHref(href)
+      : mergePreservedQueryForObjectHref(href)
+    : null
+  const resolvedHref =
+    process.env.NEXT_PUBLIC_STATIC_EXPORT === 'true'
+      ? encodeStaticRouteHref(mergedHref)
+      : mergedHref
+
+  const triggerIntentPrefetch = useCallback(() => {
+    if (!isInternalLink || shouldPrefetch || !resolvedHref) return
+    prefetchRoute(router, resolvedHref)
+  }, [isInternalLink, resolvedHref, router, shouldPrefetch])
+
+  const handleMouseEnter = useCallback(
+    event => {
+      onMouseEnter?.(event)
+      if (!isInternalLink || shouldPrefetch) return
+      if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
+      hoverTimerRef.current = setTimeout(() => {
+        hoverTimerRef.current = null
+        triggerIntentPrefetch()
+      }, HOVER_PREFETCH_DELAY_MS)
+    },
+    [isInternalLink, onMouseEnter, shouldPrefetch, triggerIntentPrefetch]
+  )
+
+  const handleMouseLeave = useCallback(
+    event => {
+      onMouseLeave?.(event)
+      if (hoverTimerRef.current) {
+        clearTimeout(hoverTimerRef.current)
+        hoverTimerRef.current = null
+      }
+    },
+    [onMouseLeave]
+  )
+
+  const handleMouseDown = useCallback(
+    event => {
+      onMouseDown?.(event)
+      if (hoverTimerRef.current) {
+        clearTimeout(hoverTimerRef.current)
+        hoverTimerRef.current = null
+      }
+      triggerIntentPrefetch()
+    },
+    [onMouseDown, triggerIntentPrefetch]
+  )
+
+  const handleFocus = useCallback(
+    event => {
+      onFocus?.(event)
+      triggerIntentPrefetch()
+    },
+    [onFocus, triggerIntentPrefetch]
+  )
+
+  const handleTouchStart = useCallback(
+    event => {
+      onTouchStart?.(event)
+      triggerIntentPrefetch()
+    },
+    [onTouchStart, triggerIntentPrefetch]
+  )
+
   if (isExternal) {
     // 对于外部链接，必须是 string 类型
     const externalUrl =
@@ -133,7 +231,12 @@ const SmartLink = ({ href, children, prefetch, ...rest }) => {
         {...domProps}
         href={externalUrl}
         target='_blank'
-        rel='noopener noreferrer'>
+        rel='noopener noreferrer'
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        onMouseDown={onMouseDown}
+        onFocus={onFocus}
+        onTouchStart={onTouchStart}>
         {children}
       </a>
     )
@@ -141,7 +244,14 @@ const SmartLink = ({ href, children, prefetch, ...rest }) => {
 
   if (isDirectProtocol) {
     return (
-      <a {...filterDOMProps(rest)} href={urlString}>
+      <a
+        {...filterDOMProps(rest)}
+        href={urlString}
+        onMouseEnter={onMouseEnter}
+        onMouseLeave={onMouseLeave}
+        onMouseDown={onMouseDown}
+        onFocus={onFocus}
+        onTouchStart={onTouchStart}>
         {children}
       </a>
     )
@@ -151,16 +261,15 @@ const SmartLink = ({ href, children, prefetch, ...rest }) => {
     return <span {...filterDOMProps(rest)}>{children}</span>
   }
 
-  // 内部链接（可为对象形式）
-  const mergedHref =
-    typeof href === 'string'
-      ? mergePreservedQueryForStringHref(href)
-      : mergePreservedQueryForObjectHref(href)
-
   return (
     <Link
-      href={mergedHref}
+      href={resolvedHref}
       prefetch={shouldPrefetch}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+      onMouseDown={handleMouseDown}
+      onFocus={handleFocus}
+      onTouchStart={handleTouchStart}
       {...filterLinkProps(rest)}>
       {children}
     </Link>
@@ -178,20 +287,27 @@ function resolveUrl(value, baseUrl) {
   }
 }
 
-function getValidBaseUrl(value) {
+function syncSiteUrlCache(value) {
+  if (value === cachedSiteLink) return
+  cachedSiteLink = value
   try {
-    return new URL(value).toString()
+    const parsed = new URL(value)
+    cachedSiteOrigin = parsed.origin
+    cachedValidBaseUrl = parsed.toString()
   } catch {
-    return 'https://notionnext.local/'
+    cachedSiteOrigin = null
+    cachedValidBaseUrl = 'https://notionnext.local/'
   }
 }
 
+function getValidBaseUrl(value) {
+  syncSiteUrlCache(value)
+  return cachedValidBaseUrl
+}
+
 function getUrlOrigin(value) {
-  try {
-    return new URL(value).origin
-  } catch {
-    return null
-  }
+  syncSiteUrlCache(value)
+  return cachedSiteOrigin
 }
 
 function normalizeBoolean(value, fallback) {

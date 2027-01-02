@@ -125,4 +125,13 @@ describe('themeRegistry & SSR direct render contracts', () => {
       TEST_KEY: 'ssr-ready'
     })
   })
+
+  it('defaults an unfixed theme slot to its base layout', () => {
+    const LayoutBase = ({ children }) => <main>{children}</main>
+    const Slot = createThemeLayoutWrapper('slot-test', null, () => null)({
+      LayoutBase
+    })
+
+    expect(renderToString(<Slot>Body</Slot>)).toBe('<main>Body</main>')
+  })
 })

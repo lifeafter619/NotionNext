@@ -2,6 +2,7 @@ import BLOG from '@/blog.config'
 import { HashTag } from '@/components/HeroIcons'
 import LazyImage, { adjustImgSize } from '@/components/LazyImage'
 import NotionIcon from '@/components/NotionIcon'
+import PageAiActions from '@/components/PageAiActions'
 import WordCount from '@/components/WordCount'
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
@@ -405,6 +406,15 @@ export default function PostHeader({ post, siteInfo, isDarkMode, lock }) {
                   {fontSize}px
                 </span>
               </div>
+
+              {/* AI 友好操作：一键复制 Markdown / 在豆包、DeepSeek、ChatGPT、Claude 等打开 */}
+              {!lock && (
+                <PageAiActions
+                  post={post}
+                  locale={router.locale}
+                  variant='header'
+                />
+              )}
 
               {/* 文章内搜索框 */}
               <div className='flex items-center justify-center w-full sm:w-auto'>

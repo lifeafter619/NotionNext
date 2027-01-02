@@ -38,5 +38,11 @@ describe('/api/rss helpers', () => {
     expect(buildRssPostLink('https://example.com/', '/article/post')).toBe(
       'https://example.com/article/post'
     )
+    expect(
+      buildRssPostLink('https://example.com/', '/article/post', 'en')
+    ).toBe('https://example.com/en/article/post')
+    expect(
+      buildRssPostLink('https://example.com', '/en/article/post', 'en')
+    ).toBe('https://example.com/en/article/post')
   })
 })

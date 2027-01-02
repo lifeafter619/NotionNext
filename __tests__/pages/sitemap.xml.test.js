@@ -17,14 +17,12 @@ jest.mock('@/lib/db/SiteDataApi', () => ({
   fetchGlobalAllData: jest.fn()
 }))
 
-jest.mock('next-sitemap', () => ({
-  getServerSideSitemap: jest.fn((ctx, fields) => ({ props: { fields } }))
-}))
-
 import playbookData from '@/data/seo-playbook-12.json'
 import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
-import { getServerSideSitemap } from 'next-sitemap'
-import { getServerSideProps } from '@/pages/sitemap.xml'
+import {
+  buildDynamicSitemapFields,
+  buildSitemapXml
+} from '@/lib/utils/dynamicSitemap'
 
 describe('runtime sitemap', () => {
   const oldSiteMode = process.env.NEXT_PUBLIC_SITE_MODE
@@ -40,10 +38,15 @@ describe('runtime sitemap', () => {
           slug: 'article/published',
           status: 'Published',
           publishDay: '2026-12-01'
+        },
+        {
+          slug: 'article/protected',
+          status: 'Published',
+          password: 'protected',
+          publishDay: '2026-12-02'
         }
       ]
     })
-    getServerSideSitemap.mockClear()
   })
 
   afterAll(() => {
@@ -56,15 +59,7 @@ describe('runtime sitemap', () => {
   it('matches the SEO static sitemap and uses the canonical deployment domain', async () => {
     process.env.NEXT_PUBLIC_SITE_MODE = 'seo'
     process.env.NEXT_PUBLIC_LINK = 'https://seo.example.com/'
-    const setHeader = jest.fn()
-
-    await getServerSideProps({ res: { setHeader } })
-
-    expect(setHeader).toHaveBeenCalledWith(
-      'Cache-Control',
-      'public, s-maxage=3600, stale-while-revalidate=59'
-    )
-    const fields = getServerSideSitemap.mock.calls[0][1]
+    const fields = await buildDynamicSitemapFields()
     const urls = fields.map(field => field.loc)
     expect(urls).toEqual([
       'https://seo.example.com',
@@ -84,9 +79,7 @@ describe('runtime sitemap', () => {
     process.env.NEXT_PUBLIC_SITE_MODE = 'starter'
     process.env.NEXT_PUBLIC_LINK = 'https://starter.example.com'
 
-    await getServerSideProps({ res: { setHeader: jest.fn() } })
-
-    expect(getServerSideSitemap.mock.calls[0][1].map(field => field.loc)).toEqual([
+    expect((await buildDynamicSitemapFields()).map(field => field.loc)).toEqual([
       'https://starter.example.com'
     ])
     expect(fetchGlobalAllData).not.toHaveBeenCalled()
@@ -96,13 +89,21 @@ describe('runtime sitemap', () => {
     delete process.env.NEXT_PUBLIC_SITE_MODE
     process.env.NEXT_PUBLIC_LINK = 'https://blog.example.com'
 
-    await getServerSideProps({ res: { setHeader: jest.fn() } })
-
-    const urls = getServerSideSitemap.mock.calls[0][1].map(field => field.loc)
+    const urls = (await buildDynamicSitemapFields()).map(field => field.loc)
     expect(urls).toContain('https://notion.example.com/article/published')
+    expect(urls).not.toContain('https://notion.example.com/article/protected')
     expect(urls).toContain(
       `https://notion.example.com/playbook/${playbookData.lessons[0].slug}`
     )
     expect(fetchGlobalAllData).toHaveBeenCalledTimes(1)
+  })
+
+  it('escapes XML content in the generated sitemap', () => {
+    const xml = buildSitemapXml([
+      { loc: 'https://example.com/a?x=1&y=2', priority: '0.8' }
+    ])
+
+    expect(xml).toContain('https://example.com/a?x=1&amp;y=2')
+    expect(xml).toContain('<priority>0.8</priority>')
   })
 })

@@ -1,3 +1,5 @@
+/** @jest-environment node */
+
 jest.mock('@/lib/db/SiteDataApi', () => ({
   fetchGlobalAllData: jest.fn()
 }))
@@ -8,12 +10,10 @@ import {
 } from '@/components/SEO'
 import playbookData from '@/data/seo-playbook-12.json'
 import { fetchGlobalAllData } from '@/lib/db/SiteDataApi'
-import { buildLlmsTxt } from '@/pages/llms.txt'
-import {
-  buildRobotsTxt,
-  getServerSideProps as getRobotsServerSideProps
-} from '@/pages/robots.txt'
-import { getServerSideProps as getLlmsServerSideProps } from '@/pages/llms.txt'
+import { buildLlmsTxt } from '@/lib/utils/llmsTxt'
+import { buildRobotsTxt } from '@/lib/utils/robotsTxt'
+import { GET as getLlmsTxtResponse } from '@/app/llms.txt/route'
+import { GET as getRobotsTxtResponse } from '@/app/robots.txt/route'
 
 describe('GEO & SEO enhancements', () => {
   it('generates clean RFC-compliant robots.txt with AI crawler directives and llms.txt reference', () => {
@@ -147,20 +147,13 @@ describe('GEO & SEO enhancements', () => {
     process.env.NEXT_PUBLIC_SITE_MODE = 'seo'
     process.env.NEXT_PUBLIC_LINK = 'https://canonical.example.com/'
     fetchGlobalAllData.mockClear()
-    const chunks = []
-    const res = {
-      setHeader: jest.fn(),
-      write: value => chunks.push(value),
-      end: jest.fn()
-    }
 
     try {
-      await getRobotsServerSideProps({ res })
-      expect(chunks.join('')).toContain(
+      const response = await getRobotsTxtResponse()
+      expect(await response.text()).toContain(
         'Sitemap: https://canonical.example.com/sitemap.xml'
       )
-      expect(res.setHeader).toHaveBeenCalledWith(
-        'Cache-Control',
+      expect(response.headers.get('cache-control')).toBe(
         'public, s-maxage=86400, stale-while-revalidate=600'
       )
       expect(fetchGlobalAllData).not.toHaveBeenCalled()
@@ -172,48 +165,47 @@ describe('GEO & SEO enhancements', () => {
     }
   })
 
-  it('keeps robots.txt and llms.txt fast without fetching Notion', async () => {
+  it('includes published pages in llms.txt while serving robots from config', async () => {
     const oldSiteMode = process.env.NEXT_PUBLIC_SITE_MODE
     const oldLink = process.env.NEXT_PUBLIC_LINK
     delete process.env.NEXT_PUBLIC_SITE_MODE
     process.env.NEXT_PUBLIC_LINK = 'https://deployment.example.com/'
     fetchGlobalAllData.mockClear()
-    fetchGlobalAllData.mockRejectedValue(
-      new Error('llms.txt should not fetch Notion at request time')
-    )
-
-    const makeResponse = () => {
-      const chunks = []
-      return {
-        chunks,
-        res: {
-          setHeader: jest.fn(),
-          write: value => chunks.push(value),
-          end: jest.fn()
+    fetchGlobalAllData.mockResolvedValue({
+      siteInfo: {
+        title: 'Deployment Blog',
+        description: 'Published content',
+        link: 'https://deployment.example.com/'
+      },
+      NOTION_CONFIG: { LANG: 'en-US' },
+      allPages: [
+        {
+          title: 'Public article',
+          slug: 'article/public',
+          type: 'Post',
+          status: 'Published',
+          summary: 'A public summary'
         }
-      }
-    }
+      ]
+    })
 
     try {
-      const robotsResponse = makeResponse()
-      await getRobotsServerSideProps({ res: robotsResponse.res })
-      expect(robotsResponse.chunks.join('')).toContain(
+      const robotsResponse = await getRobotsTxtResponse()
+      expect(await robotsResponse.text()).toContain(
         'Sitemap: https://deployment.example.com/sitemap.xml'
       )
-      expect(fetchGlobalAllData).not.toHaveBeenCalled()
 
-      const llmsResponse = makeResponse()
-      await getLlmsServerSideProps({ res: llmsResponse.res })
-      const llmsText = llmsResponse.chunks.join('')
+      const llmsResponse = await getLlmsTxtResponse()
+      const llmsText = await llmsResponse.text()
       expect(llmsText).toContain('- URL:')
+      expect(llmsText).toContain('Public article')
       expect(llmsText).toMatch(/- \[Home\]\(https?:\/\/[^)]+\)/)
       expect(llmsText).toMatch(/- \[Sitemap\]\(https?:\/\/[^)]+\/sitemap\.xml\)/)
       expect(llmsText).not.toContain('notion.example.com')
-      expect(llmsResponse.res.setHeader).toHaveBeenCalledWith(
-        'Cache-Control',
+      expect(llmsResponse.headers.get('cache-control')).toBe(
         'public, s-maxage=3600, stale-while-revalidate=86400'
       )
-      expect(fetchGlobalAllData).not.toHaveBeenCalled()
+      expect(fetchGlobalAllData).toHaveBeenCalledWith({ from: 'llms.txt' })
     } finally {
       if (oldSiteMode === undefined) delete process.env.NEXT_PUBLIC_SITE_MODE
       else process.env.NEXT_PUBLIC_SITE_MODE = oldSiteMode
@@ -228,16 +220,9 @@ describe('GEO & SEO enhancements', () => {
     process.env.NEXT_PUBLIC_SITE_MODE = 'seo'
     process.env.NEXT_PUBLIC_LINK = 'https://seo.example.com/'
     fetchGlobalAllData.mockClear()
-    const chunks = []
-    const res = {
-      setHeader: jest.fn(),
-      write: value => chunks.push(value),
-      end: jest.fn()
-    }
-
     try {
-      await getLlmsServerSideProps({ res })
-      expect(chunks.join('')).toContain(
+      const response = await getLlmsTxtResponse()
+      expect(await response.text()).toContain(
         `https://seo.example.com/playbook/${playbookData.lessons[0].slug}`
       )
       expect(fetchGlobalAllData).not.toHaveBeenCalled()

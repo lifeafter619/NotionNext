@@ -154,9 +154,11 @@ function getOutput() {
 const nextConfig = {
   env: {
     NEXT_PUBLIC_NOTION_CSS_HASH: articleCssHashes.notionHash,
-    NEXT_PUBLIC_PRISM_CSS_HASH: articleCssHashes.prismHash
+    NEXT_PUBLIC_PRISM_CSS_HASH: articleCssHashes.prismHash,
+    NEXT_PUBLIC_STATIC_EXPORT: process.env.EXPORT === 'true' ? 'true' : 'false'
   },
   output: getOutput(),
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   staticPageGenerationTimeout: getStaticPageGenerationTimeoutSec(),
 
   // 性能优化配置
@@ -297,6 +299,18 @@ const nextConfig = {
           // 映射多语言
           // 示例： source: '/:locale(zh|en)/:path*' ; :locale() 会将语言放入重写后的 `?locale=` 中。
           langsRewrites.push(
+            {
+              source: `/:locale(${langs.join('|')})/rss/feed.xml`,
+              destination: '/api/rss?locale=:locale'
+            },
+            {
+              source: `/:locale(${langs.join('|')})/rss/atom.xml`,
+              destination: '/api/rss?format=atom&locale=:locale'
+            },
+            {
+              source: `/:locale(${langs.join('|')})/rss/feed.json`,
+              destination: '/api/rss?format=json&locale=:locale'
+            },
             {
               source: `/:locale(${langs.join('|')})/:path*`,
               destination: '/:path*'
@@ -504,12 +518,6 @@ const nextConfig = {
       // console.log('启动调试 nextjs.config.devtool ', config.devtool)
     }
 
-    // 优化模块解析
-    config.resolve.modules = [
-      path.resolve(__dirname, 'node_modules'),
-      'node_modules'
-    ]
-
     // 客户端构建时，忽略 Node.js 内置模块（如 ioredis 依赖的 dns/net/tls）
     if (!isServer) {
       config.resolve.fallback = {
@@ -548,18 +556,6 @@ const nextConfig = {
     // 性能优化实验性功能
     optimizePackageImports: ['@heroicons/react', 'lodash']
   },
-  exportPathMap: function (
-    defaultPathMap,
-    { dev, dir, outDir, distDir, buildId }
-  ) {
-    // export 静态导出时 忽略/pages/sitemap.xml.js 等动态 getServerSideProps 文件，避免静态导出冲突
-    const pages = { ...defaultPathMap }
-    delete pages['/sitemap.xml']
-    delete pages['/robots.txt']
-    delete pages['/llms.txt']
-    delete pages['/auth']
-    return pages
-  }
 }
 
 module.exports = process.env.ANALYZE

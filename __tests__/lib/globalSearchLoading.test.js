@@ -37,6 +37,7 @@ jest.mock('@/themes/theme', () => ({
     updateDarkMode(mode === 'dark')
   ),
   resolveActiveTheme: ({ fallbackTheme }) => fallbackTheme,
+  useHydratedRouterPath: () => undefined,
   getThemeConfigSync: () => null,
   getThemeConfig: jest.fn(async () => ({})),
   initDarkMode: jest.fn((updateDarkMode, defaultMode, updateMode) => {

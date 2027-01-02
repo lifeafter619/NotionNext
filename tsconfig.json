@@ -59,7 +59,12 @@
     "declaration": false,
     "declarationMap": false,
     "sourceMap": false,
-    "target": "ES2017"
+    "target": "ES2017",
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ]
   },
   "include": [
     "next-env.d.ts",
@@ -67,7 +72,15 @@
     "**/*.ts",
     "**/*.tsx",
     "**/*.jsx",
-    ".eslintrc.js"
+    ".eslintrc.js",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "public", "__tests__"]
+  "exclude": [
+    "node_modules",
+    "public",
+    "__tests__",
+    ".next-audit*",
+    ".playwright-mcp"
+  ]
 }

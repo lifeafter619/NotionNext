@@ -24,7 +24,28 @@ jest.mock('@/lib/plugins/wordCount', () => ({
   countWords: jest.fn(() => ({ wordCount: 0, readTime: 0 }))
 }))
 
-import { processPostData } from '@/lib/utils/post'
+import { getRecommendPost, processPostData } from '@/lib/utils/post'
+
+describe('getRecommendPost', () => {
+  it('keeps the first matching order without duplicating posts across shared tags', () => {
+    const current = { id: 'current', tags: ['shared', 'shared', 'other'] }
+    const first = {
+      id: 'first',
+      type: 'Post',
+      tags: ['shared', 'other']
+    }
+    const second = {
+      id: 'second',
+      type: 'Post',
+      tags: ['other']
+    }
+
+    expect(getRecommendPost(current, [current, first, second])).toEqual([
+      first,
+      second
+    ])
+  })
+})
 
 describe('processPostData', () => {
   it('sanitizes adjacent and recommended post summaries before sending article props', async () => {

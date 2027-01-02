@@ -185,27 +185,27 @@ pre.notion-code[class*='language-'].line-numbers {
 :where(.dark) .token.prolog,
 :where(.dark) .token.doctype,
 :where(.dark) .token.cdata {
-  color: #8f96a3;
+  color: #c0c5ce;
 }
 
 :where(.dark) .token.punctuation {
-  color: #abb2bf;
+  color: #d7dee8;
 }
 
 :where(.dark) .token.keyword,
 :where(.dark) .token.atrule {
-  color: #c678dd;
+  color: #edc8ff;
 }
 
 :where(.dark) .token.string,
 :where(.dark) .token.char,
 :where(.dark) .token.attr-value,
 :where(.dark) .token.regex {
-  color: #98c379;
+  color: #b8e986;
 }
 
 :where(.dark) .token.function {
-  color: #61afef;
+  color: #85c1ff;
 }
 
 :where(.dark) .token.class-name,
@@ -218,20 +218,20 @@ pre.notion-code[class*='language-'].line-numbers {
 :where(.dark) .token.constant,
 :where(.dark) .token.symbol,
 :where(.dark) .token.attr-name {
-  color: #d19a66;
+  color: #ffd5aa;
 }
 
 :where(.dark) .token.property,
 :where(.dark) .token.tag,
 :where(.dark) .token.selector,
 :where(.dark) .token.variable {
-  color: #e06c75;
+  color: #ffb4b7;
 }
 
 :where(.dark) .token.operator,
 :where(.dark) .token.entity,
 :where(.dark) .token.url {
-  color: #56b6c2;
+  color: #80d4de;
   background: none;
 }
 
@@ -240,17 +240,17 @@ pre.notion-code[class*='language-'].line-numbers {
 }
 
 :where(.dark) .token.important {
-  color: #c678dd;
+  color: #edc8ff;
   font-weight: 600;
 }
 
 :where(.dark) .token.inserted {
-  color: #98c379;
+  color: #d5f4c2;
   background: rgba(152, 195, 121, 0.12);
 }
 
 :where(.dark) .token.deleted {
-  color: #e06c75;
+  color: #ffd0d3;
   background: rgba(224, 108, 117, 0.12);
 }
 

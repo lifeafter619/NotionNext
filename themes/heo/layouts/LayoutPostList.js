@@ -81,7 +81,12 @@ const LayoutPostList = props => {
   )
 }
 
-const LayoutIndex = LayoutPostList
+const LayoutIndex = props => (
+  <>
+    <h1 className='sr-only'>{props.siteInfo?.title || 'Home'}</h1>
+    <LayoutPostList {...props} />
+  </>
+)
 
 export default LayoutPostList
 export { LayoutIndex, LayoutPostList, CONFIG as THEME_CONFIG }

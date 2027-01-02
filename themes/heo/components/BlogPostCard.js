@@ -2,6 +2,7 @@ import LazyImage from '@/components/LazyImage'
 import NotionIcon from './NotionIcon'
 import { siteConfig } from '@/lib/config'
 import { warmArticleCover } from '@/lib/utils/warmArticleAssets'
+import { memo } from 'react'
 import SmartLink from './HeoLink'
 import CONFIG from '../config'
 import TagItemMini from './TagItemMini'
@@ -214,4 +215,4 @@ const BlogPostCard = ({
   )
 }
 
-export default BlogPostCard
+export default memo(BlogPostCard)

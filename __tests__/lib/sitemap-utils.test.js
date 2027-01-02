@@ -44,6 +44,23 @@ describe('sitemap-utils', () => {
   describe('buildSitemapLoc', () => {
     const baseUrl = 'https://example.com'
 
+    it('uses filesystem-safe encoded routes in static exports', () => {
+      const previousExportFlag = process.env.NEXT_PUBLIC_STATIC_EXPORT
+      process.env.NEXT_PUBLIC_STATIC_EXPORT = 'true'
+
+      try {
+        expect(
+          buildSitemapLoc({ baseUrl, slug: 'post/f**k' })
+        ).toBe('https://example.com/post/f%252A%252Ak')
+      } finally {
+        if (previousExportFlag === undefined) {
+          delete process.env.NEXT_PUBLIC_STATIC_EXPORT
+        } else {
+          process.env.NEXT_PUBLIC_STATIC_EXPORT = previousExportFlag
+        }
+      }
+    })
+
     it('builds locale home URL when slug is empty', () => {
       expect(
         buildSitemapLoc({

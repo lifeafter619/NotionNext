@@ -1,0 +1,582 @@
+[
+  {
+    "theme": "claude",
+    "url": "http://localhost:3004/?theme=claude",
+    "scores": {
+      "performance": 89,
+      "seo": 69,
+      "accessibility": 96,
+      "bestPractices": 77
+    },
+    "metrics": {
+      "lcpMs": 3694,
+      "inpMs": null,
+      "cls": 0.0004265836838523081,
+      "fcpMs": 898,
+      "tbtMs": 76,
+      "speedIndexMs": 2238,
+      "jsKb": 309,
+      "totalKb": 775
+    }
+  },
+  {
+    "theme": "commerce",
+    "url": "http://localhost:3004/?theme=commerce",
+    "scores": {
+      "performance": 93,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3237,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 902,
+      "tbtMs": 7,
+      "speedIndexMs": 1657,
+      "jsKb": 281,
+      "totalKb": 670
+    }
+  },
+  {
+    "theme": "editorial",
+    "url": "http://localhost:3004/?theme=editorial",
+    "scores": {
+      "performance": 87,
+      "seo": 61,
+      "accessibility": 95,
+      "bestPractices": 100
+    },
+    "metrics": {
+      "lcpMs": 3663,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 898,
+      "tbtMs": 174,
+      "speedIndexMs": 2276,
+      "jsKb": 358,
+      "totalKb": 762
+    }
+  },
+  {
+    "theme": "endspace",
+    "url": "http://localhost:3004/?theme=endspace",
+    "scores": {
+      "performance": 93,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 77
+    },
+    "metrics": {
+      "lcpMs": 3190,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 911,
+      "tbtMs": 20,
+      "speedIndexMs": 1742,
+      "jsKb": 301,
+      "totalKb": 694
+    }
+  },
+  {
+    "theme": "example",
+    "url": "http://localhost:3004/?theme=example",
+    "scores": {
+      "performance": 94,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3038,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 926,
+      "tbtMs": 9,
+      "speedIndexMs": 1654,
+      "jsKb": 282,
+      "totalKb": 671
+    }
+  },
+  {
+    "theme": "fukasawa",
+    "url": "http://localhost:3004/?theme=fukasawa",
+    "scores": {
+      "performance": 92,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3342,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 925,
+      "tbtMs": 28,
+      "speedIndexMs": 1869,
+      "jsKb": 306,
+      "totalKb": 695
+    }
+  },
+  {
+    "theme": "fuwari",
+    "url": "http://localhost:3004/?theme=fuwari",
+    "scores": {
+      "performance": 91,
+      "seo": 61,
+      "accessibility": 79,
+      "bestPractices": 100
+    },
+    "metrics": {
+      "lcpMs": 3427,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 913,
+      "tbtMs": 64,
+      "speedIndexMs": 2224,
+      "jsKb": 299,
+      "totalKb": 1713
+    }
+  },
+  {
+    "theme": "game",
+    "url": "http://localhost:3004/?theme=game",
+    "scores": {
+      "performance": 83,
+      "seo": 69,
+      "accessibility": 86,
+      "bestPractices": 100
+    },
+    "metrics": {
+      "lcpMs": 4740,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 895,
+      "tbtMs": 16,
+      "speedIndexMs": 1814,
+      "jsKb": 271,
+      "totalKb": 1309
+    }
+  },
+  {
+    "theme": "gitbook",
+    "url": "http://localhost:3004/?theme=gitbook",
+    "scores": {
+      "performance": 85,
+      "seo": 61,
+      "accessibility": 84,
+      "bestPractices": 81
+    },
+    "metrics": {
+      "lcpMs": 3482,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 901,
+      "tbtMs": 96,
+      "speedIndexMs": 6078,
+      "jsKb": 463,
+      "totalKb": 1833
+    }
+  },
+  {
+    "theme": "heo",
+    "url": "http://localhost:3004/?theme=heo",
+    "scores": {
+      "performance": 96,
+      "seo": 69,
+      "accessibility": 100,
+      "bestPractices": 100
+    },
+    "metrics": {
+      "lcpMs": 2834,
+      "inpMs": null,
+      "cls": 0,
+      "fcpMs": 902,
+      "tbtMs": 9,
+      "speedIndexMs": 1410,
+      "jsKb": 239,
+      "totalKb": 621
+    }
+  },
+  {
+    "theme": "hexo",
+    "url": "http://localhost:3004/?theme=hexo",
+    "scores": {
+      "performance": 92,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3387,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 904,
+      "tbtMs": 16,
+      "speedIndexMs": 1820,
+      "jsKb": 297,
+      "totalKb": 1061
+    }
+  },
+  {
+    "theme": "landing",
+    "url": "http://localhost:3004/?theme=landing",
+    "scores": {
+      "performance": 90,
+      "seo": 69,
+      "accessibility": 95,
+      "bestPractices": 100
+    },
+    "metrics": {
+      "lcpMs": 3357,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 1852,
+      "tbtMs": 120,
+      "speedIndexMs": 2448,
+      "jsKb": 296,
+      "totalKb": 678
+    }
+  },
+  {
+    "theme": "magzine",
+    "url": "http://localhost:3004/?theme=magzine",
+    "scores": {
+      "performance": 90,
+      "seo": 61,
+      "accessibility": 88,
+      "bestPractices": 100
+    },
+    "metrics": {
+      "lcpMs": 3564,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 937,
+      "tbtMs": 101,
+      "speedIndexMs": 2217,
+      "jsKb": 352,
+      "totalKb": 756
+    }
+  },
+  {
+    "theme": "matery",
+    "url": "http://localhost:3004/?theme=matery",
+    "scores": {
+      "performance": 89,
+      "seo": 69,
+      "accessibility": 83,
+      "bestPractices": 73
+    },
+    "metrics": {
+      "lcpMs": 3699,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 901,
+      "tbtMs": 53,
+      "speedIndexMs": 2300,
+      "jsKb": 314,
+      "totalKb": 1090
+    }
+  },
+  {
+    "theme": "medium",
+    "url": "http://localhost:3004/?theme=medium",
+    "scores": {
+      "performance": 93,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3234,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 907,
+      "tbtMs": 0,
+      "speedIndexMs": 1475,
+      "jsKb": 284,
+      "totalKb": 673
+    }
+  },
+  {
+    "theme": "movie",
+    "url": "http://localhost:3004/?theme=movie",
+    "scores": {
+      "performance": 93,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3184,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 906,
+      "tbtMs": 38,
+      "speedIndexMs": 1643,
+      "jsKb": 295,
+      "totalKb": 684
+    }
+  },
+  {
+    "theme": "nav",
+    "url": "http://localhost:3004/?theme=nav",
+    "scores": {
+      "performance": 93,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3246,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 899,
+      "tbtMs": 46,
+      "speedIndexMs": 1542,
+      "jsKb": 267,
+      "totalKb": 656
+    }
+  },
+  {
+    "theme": "next",
+    "url": "http://localhost:3004/?theme=next",
+    "scores": {
+      "performance": 84,
+      "seo": 61,
+      "accessibility": 92,
+      "bestPractices": 100
+    },
+    "metrics": {
+      "lcpMs": 3806,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 1847,
+      "tbtMs": 208,
+      "speedIndexMs": 2213,
+      "jsKb": 408,
+      "totalKb": 810
+    }
+  },
+  {
+    "theme": "nobelium",
+    "url": "http://localhost:3004/?theme=nobelium",
+    "scores": {
+      "performance": 93,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3240,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 911,
+      "tbtMs": 31,
+      "speedIndexMs": 1792,
+      "jsKb": 289,
+      "totalKb": 678
+    }
+  },
+  {
+    "theme": "opc",
+    "url": "http://localhost:3004/?theme=opc",
+    "scores": {
+      "performance": 87,
+      "seo": 69,
+      "accessibility": 97,
+      "bestPractices": 100
+    },
+    "metrics": {
+      "lcpMs": 4080,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 907,
+      "tbtMs": 25,
+      "speedIndexMs": 1969,
+      "jsKb": 269,
+      "totalKb": 1027
+    }
+  },
+  {
+    "theme": "photo",
+    "url": "http://localhost:3004/?theme=photo",
+    "scores": {
+      "performance": 91,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3169,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 753,
+      "tbtMs": 150,
+      "speedIndexMs": 1723,
+      "jsKb": 293,
+      "totalKb": 682
+    }
+  },
+  {
+    "theme": "plog",
+    "url": "http://localhost:3004/?theme=plog",
+    "scores": {
+      "performance": 93,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3238,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 910,
+      "tbtMs": 26,
+      "speedIndexMs": 1621,
+      "jsKb": 294,
+      "totalKb": 683
+    }
+  },
+  {
+    "theme": "proxio",
+    "url": "http://localhost:3004/?theme=proxio",
+    "scores": {
+      "performance": 79,
+      "seo": 54,
+      "accessibility": 78,
+      "bestPractices": 77
+    },
+    "metrics": {
+      "lcpMs": 4546,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 905,
+      "tbtMs": 40,
+      "speedIndexMs": 5877,
+      "jsKb": 347,
+      "totalKb": 1150
+    }
+  },
+  {
+    "theme": "simple",
+    "url": "http://localhost:3004/?theme=simple",
+    "scores": {
+      "performance": 93,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3092,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 753,
+      "tbtMs": 97,
+      "speedIndexMs": 1482,
+      "jsKb": 273,
+      "totalKb": 662
+    }
+  },
+  {
+    "theme": "starter",
+    "url": "http://localhost:3004/?theme=starter",
+    "scores": {
+      "performance": 75,
+      "seo": 61,
+      "accessibility": 87,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 5737,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 1852,
+      "tbtMs": 167,
+      "speedIndexMs": 2612,
+      "jsKb": 852,
+      "totalKb": 2274
+    }
+  },
+  {
+    "theme": "tangly",
+    "url": "http://localhost:3004/?theme=tangly",
+    "scores": {
+      "performance": 88,
+      "seo": 69,
+      "accessibility": 92,
+      "bestPractices": 100
+    },
+    "metrics": {
+      "lcpMs": 3373,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 904,
+      "tbtMs": 224,
+      "speedIndexMs": 2301,
+      "jsKb": 287,
+      "totalKb": 774
+    }
+  },
+  {
+    "theme": "thoughtlite",
+    "url": "http://localhost:3004/?theme=thoughtlite",
+    "scores": {
+      "performance": 93,
+      "seo": 50,
+      "accessibility": 92,
+      "bestPractices": 96
+    },
+    "metrics": {
+      "lcpMs": 3048,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 753,
+      "tbtMs": 119,
+      "speedIndexMs": 1702,
+      "jsKb": 281,
+      "totalKb": 670
+    }
+  },
+  {
+    "theme": "typography",
+    "url": "http://localhost:3004/?theme=typography",
+    "scores": {
+      "performance": 92,
+      "seo": 61,
+      "accessibility": 92,
+      "bestPractices": 100
+    },
+    "metrics": {
+      "lcpMs": 3268,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 903,
+      "tbtMs": 118,
+      "speedIndexMs": 1582,
+      "jsKb": 291,
+      "totalKb": 673
+    }
+  },
+  {
+    "theme": "xuhome",
+    "url": "http://localhost:3004/?theme=xuhome",
+    "scores": {
+      "performance": 88,
+      "seo": 69,
+      "accessibility": 96,
+      "bestPractices": 100
+    },
+    "metrics": {
+      "lcpMs": 3346,
+      "inpMs": null,
+      "cls": 0.006021376797686206,
+      "fcpMs": 1849,
+      "tbtMs": 176,
+      "speedIndexMs": 2066,
+      "jsKb": 292,
+      "totalKb": 692
+    }
+  }
+]

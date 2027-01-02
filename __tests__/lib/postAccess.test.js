@@ -343,6 +343,14 @@ it('denies unknown UUID pages without a catalogued ancestor', async () => {
   expect((await resolvePostProps({ prefix: unknown })).post).toBeNull()
 })
 
+it('returns page metadata without fetching blocks when metadataOnly is requested', async () => {
+  const props = await resolvePostProps({ prefix: 'protected', metadataOnly: true })
+
+  expect(props.post.type).toBe('Post')
+  expect(props.post.blockMap).toBeUndefined()
+  expect(fetchNotionPageBlocks).not.toHaveBeenCalled()
+})
+
 it.each(['Published', 'Invisible'])('allows a nested page only after verifying its protected %s catalog ancestor', async status => {
   const cached = await getOrSetDataWithCache()
   cached.allPages[0].status = status

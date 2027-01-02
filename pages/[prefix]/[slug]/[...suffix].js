@@ -1,7 +1,11 @@
 import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import { resolvePostProps } from '@/lib/db/SiteDataApi'
-import { getStaticPathsBase } from '@/lib/build/staticPaths'
+import {
+  decodeStaticRouteSegment,
+  encodeStaticRouteSegment,
+  getStaticPathsBase
+} from '@/lib/build/staticPaths'
 import { isExport } from '@/lib/utils/buildMode'
 import { checkSlugHasMorThanTwoSlash } from '@/lib/utils/post'
 import Slug from '..'
@@ -24,9 +28,9 @@ export async function getStaticPaths() {
     filterFn: row => checkSlugHasMorThanTwoSlash(row),
     mapPageToParams: row => ({
       params: {
-        prefix: row.slug.split('/')[0],
-        slug: row.slug.split('/')[1],
-        suffix: row.slug.split('/').slice(2)
+        prefix: encodeStaticRouteSegment(row.slug.split('/')[0]),
+        slug: encodeStaticRouteSegment(row.slug.split('/')[1]),
+        suffix: row.slug.split('/').slice(2).map(encodeStaticRouteSegment)
       }
     })
   })
@@ -47,9 +51,11 @@ export async function getStaticProps({
   )
   const props = compileStaticArticleProps(
     await resolvePostProps({
-      prefix,
-      slug,
-      suffix,
+      prefix: isStaticExport ? decodeStaticRouteSegment(prefix) : prefix,
+      slug: isStaticExport ? decodeStaticRouteSegment(slug) : slug,
+      suffix: isStaticExport
+        ? suffix?.map(decodeStaticRouteSegment)
+        : suffix,
       locale,
       revalidateReason
     })

@@ -2,7 +2,11 @@ import BLOG from '@/blog.config'
 import { siteConfig } from '@/lib/config'
 import { resolvePostProps } from '@/lib/db/SiteDataApi'
 import Slug from '..'
-import { getStaticPathsBase } from '@/lib/build/staticPaths'
+import {
+  decodeStaticRouteSegment,
+  encodeStaticRouteSegment,
+  getStaticPathsBase
+} from '@/lib/build/staticPaths'
 import { isExport } from '@/lib/utils/buildMode'
 import { checkSlugHasOneSlash } from '@/lib/utils/post'
 
@@ -24,8 +28,8 @@ export async function getStaticPaths() {
     filterFn: row => checkSlugHasOneSlash(row),
     mapPageToParams: row => ({
       params: {
-        prefix: row.slug.split('/')[0],
-        slug: row.slug.split('/')[1]
+        prefix: encodeStaticRouteSegment(row.slug.split('/')[0]),
+        slug: encodeStaticRouteSegment(row.slug.split('/')[1])
       }
     })
   })
@@ -37,8 +41,8 @@ export async function getStaticProps({ params: { prefix, slug }, locale, revalid
   )
   const props = compileStaticArticleProps(
     await resolvePostProps({
-      prefix,
-      slug,
+      prefix: isStaticExport ? decodeStaticRouteSegment(prefix) : prefix,
+      slug: isStaticExport ? decodeStaticRouteSegment(slug) : slug,
       locale,
       revalidateReason
     })

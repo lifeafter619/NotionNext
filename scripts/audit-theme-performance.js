@@ -6,6 +6,9 @@ const { spawnSync } = require('node:child_process')
 
 const root = process.cwd()
 const themesDir = path.join(root, 'themes')
+const { THEMES: supportedThemes } = require(
+  path.join(root, 'conf', 'theme.config.js')
+)
 const reportDir = path.join(root, '.perf', 'theme-audit')
 const rawDir = path.join(reportDir, 'raw')
 const docsPerfDir = path.join(root, 'docs', 'performance')
@@ -25,13 +28,23 @@ const chromeFlags =
   '--headless=new --no-sandbox --disable-dev-shm-usage --disable-gpu'
 
 function getThemes() {
-  const entries = fs.readdirSync(themesDir, { withFileTypes: true })
-  const all = entries
-    .filter(entry => entry.isDirectory() && entry.name !== '__mocks__')
-    .map(entry => entry.name)
-    .sort()
-  if (includeThemes.length === 0) return all
-  return all.filter(theme => includeThemes.includes(theme))
+  const missing = supportedThemes.filter(
+    theme => !fs.existsSync(path.join(themesDir, theme, 'index.js'))
+  )
+  if (missing.length) {
+    throw new Error(
+      `Registered themes are missing index.js: ${missing.join(', ')}`
+    )
+  }
+  const unsupported = includeThemes.filter(
+    theme => !supportedThemes.includes(theme)
+  )
+  if (unsupported.length) {
+    throw new Error(
+      `Cannot audit unregistered themes: ${unsupported.join(', ')}`
+    )
+  }
+  return includeThemes.length > 0 ? includeThemes : [...supportedThemes]
 }
 
 function runLighthouse(url, outputPath) {

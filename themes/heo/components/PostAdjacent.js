@@ -1,5 +1,7 @@
 import { siteConfig } from '@/lib/config'
 import { useGlobal } from '@/lib/global'
+import { prefetchRoute } from '@/lib/utils/routePrefetch'
+import { warmArticleCover } from '@/lib/utils/warmArticleAssets'
 import SmartLink from './HeoLink'
 import { useRouter } from 'next/router'
 import { useEffect, useState, useRef, useCallback } from 'react'
@@ -37,6 +39,7 @@ export default function PostAdjacent({ prev, next }) {
   const [position, setPosition] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
   const dragStartRef = useRef({ x: 0, y: 0 })
+  const dragBoundsRef = useRef({ minX: -14, maxX: 0, minY: 0, maxY: 10 })
   const positionRef = useRef({ x: 0, y: 0 })
   const nextPostRef = useRef(null)
 
@@ -67,6 +70,34 @@ export default function PostAdjacent({ prev, next }) {
     setIsClosed(false)
     resetDragStyles()
   }, [router.asPath, adjacentIdentity, resetDragStyles])
+
+  // 空闲时预取上一篇 / 下一篇文章路由并预热头图，读完切换近乎零等待
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const items = [prev, next].filter(Boolean)
+    const targets = items
+      .map(item => getAdjacentHref(item))
+      .filter(href => href && href !== '#')
+    if (targets.length === 0) return undefined
+
+    let idleId = null
+    let timerId = null
+    const run = () => {
+      targets.forEach(href => prefetchRoute(router, href))
+      items.forEach(item => warmArticleCover(item))
+    }
+
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(run, { timeout: 2000 })
+    } else {
+      timerId = window.setTimeout(run, 300)
+    }
+
+    return () => {
+      if (idleId !== null) window.cancelIdleCallback?.(idleId)
+      if (timerId !== null) window.clearTimeout(timerId)
+    }
+  }, [prev, next, router])
 
   useEffect(() => {
     const handleResize = () => resetDragStyles()
@@ -120,26 +151,52 @@ export default function PostAdjacent({ prev, next }) {
     }
   }, [adjacentIdentity])
 
-  // 鼠标拖拽开始
-  const handleMouseDown = useCallback(e => {
-    if (e.target.closest('.close-btn') || e.target.closest('a')) return
-    e.preventDefault()
-    setIsDragging(true)
-    dragStartRef.current = {
-      x: e.clientX - positionRef.current.x,
-      y: e.clientY - positionRef.current.y
+  // 拖拽开始时缓存容器边界，避免 mousemove/touchmove 每帧触发同步布局回流
+  const captureDragBounds = useCallback(() => {
+    const element = nextPostRef.current
+    if (!element || typeof window === 'undefined') return
+    const elementWidth = element.offsetWidth
+    const elementHeight = element.offsetHeight
+    const windowWidth = window.innerWidth
+    const windowHeight = window.innerHeight
+    const initialLeft = 24
+    const initialBottom = 24
+    dragBoundsRef.current = {
+      minX: -initialLeft + 10,
+      maxX: Math.max(0, windowWidth - initialLeft - elementWidth - 10),
+      minY: -(windowHeight - initialBottom - elementHeight),
+      maxY: 10
     }
   }, [])
 
+  // 鼠标拖拽开始
+  const handleMouseDown = useCallback(
+    e => {
+      if (e.target.closest('.close-btn') || e.target.closest('a')) return
+      e.preventDefault()
+      captureDragBounds()
+      setIsDragging(true)
+      dragStartRef.current = {
+        x: e.clientX - positionRef.current.x,
+        y: e.clientY - positionRef.current.y
+      }
+    },
+    [captureDragBounds]
+  )
+
   // 触摸开始
-  const handleTouchStart = useCallback(e => {
-    if (e.target.closest('.close-btn') || e.target.closest('a')) return
-    setIsDragging(true)
-    dragStartRef.current = {
-      x: e.touches[0].clientX - positionRef.current.x,
-      y: e.touches[0].clientY - positionRef.current.y
-    }
-  }, [])
+  const handleTouchStart = useCallback(
+    e => {
+      if (e.target.closest('.close-btn') || e.target.closest('a')) return
+      captureDragBounds()
+      setIsDragging(true)
+      dragStartRef.current = {
+        x: e.touches[0].clientX - positionRef.current.x,
+        y: e.touches[0].clientY - positionRef.current.y
+      }
+    },
+    [captureDragBounds]
+  )
 
   // 拖拽逻辑 (使用全局监听以保证流畅)
   useEffect(() => {
@@ -153,18 +210,7 @@ export default function PostAdjacent({ prev, next }) {
       const element = nextPostRef.current
       if (!element) return
 
-      const elementWidth = element.offsetWidth
-      const elementHeight = element.offsetHeight
-      const windowWidth = window.innerWidth
-      const windowHeight = window.innerHeight
-      const initialLeft = 24
-      const initialBottom = 24
-
-      const minX = -initialLeft + 10
-      const maxX = Math.max(0, windowWidth - initialLeft - elementWidth - 10)
-
-      const minY = -(windowHeight - initialBottom - elementHeight)
-      const maxY = 10
+      const { minX, maxX, minY, maxY } = dragBoundsRef.current
 
       if (newX < minX) newX = minX
       if (newX > maxX) newX = maxX

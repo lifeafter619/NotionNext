@@ -224,6 +224,21 @@ const SEO = props => {
           href={createSiteUrl(LINK, 'llms.txt')}
         />
       )}
+      {/* AI 友好：单篇文章 / 页面 Markdown 源码自动发现 */}
+      {LINK &&
+        post?.slug &&
+        !post?.password &&
+        process.env.NEXT_PUBLIC_STATIC_EXPORT !== 'true' && (
+        <link
+          rel='alternate'
+          type='text/markdown'
+          title={`${title} (Markdown)`}
+          href={createSiteUrl(
+            LINK,
+            `api/post/markdown?slug=${encodeURIComponent(String(post.slug))}&locale=${encodeURIComponent(router.locale || '')}`
+          )}
+        />
+      )}
       <meta name='keywords' content={keywords} />
       <meta name='description' content={description} />
       <meta name='author' content={AUTHOR} />

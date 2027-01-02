@@ -2,7 +2,11 @@ import '@/styles/globals.css'
 
 import { GlobalContextProvider } from '@/lib/global'
 import { ImageViewerProvider } from '@/lib/ImageViewerContext'
-import { getBaseLayoutByTheme, resolveActiveTheme } from '@/themes/theme'
+import {
+  getBaseLayoutByTheme,
+  resolveActiveTheme,
+  useHydratedRouterPath
+} from '@/themes/theme'
 import BLOG from '@/blog.config'
 import SEO from '@/components/SEO'
 import ErrorHandler from '@/lib/utils/errorHandler'
@@ -53,15 +57,16 @@ const isPwaEnabled = notionConfig => {
 
 const MyApp = ({ Component, pageProps }) => {
   const router = useRouter()
+  const asPath = useHydratedRouterPath(router)
   const notionTheme = pageProps?.NOTION_CONFIG?.THEME
   const theme = useMemo(
     () =>
       resolveActiveTheme({
-        asPath: router.asPath,
+        asPath,
         notionConfig: pageProps?.NOTION_CONFIG,
         fallbackTheme: BLOG.THEME
       }),
-    [router.asPath, pageProps?.NOTION_CONFIG]
+    [asPath, pageProps?.NOTION_CONFIG]
   )
   const BaseLayout = useMemo(() => getBaseLayoutByTheme(theme), [theme])
   const showPwaInstaller = isPwaEnabled(pageProps?.NOTION_CONFIG)

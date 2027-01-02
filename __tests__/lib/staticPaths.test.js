@@ -30,6 +30,21 @@ describe('staticPaths build helpers', () => {
     getOrSetDataWithCache.mockImplementation((_key, loader) => loader())
   })
 
+  it('encodes route segments that cannot be represented as Windows filenames', async () => {
+    await jest.isolateModulesAsync(async () => {
+      const {
+        decodeStaticRouteSegment,
+        encodeStaticRouteSegment
+      } = require('@/lib/build/staticPaths')
+
+      expect(encodeStaticRouteSegment('f**k')).toBe('f%2A%2Ak')
+      expect(encodeStaticRouteSegment('chapter. ')).toBe('chapter%2E%20')
+      expect(encodeStaticRouteSegment('CON')).toBe('%43ON')
+      expect(encodeStaticRouteSegment('ordinary-slug')).toBe('ordinary-slug')
+      expect(decodeStaticRouteSegment('f%2A%2Ak')).toBe('f**k')
+    })
+  })
+
   it('shares allPages lookups within a process', async () => {
     isExport.mockReturnValue(false)
     fetchGlobalAllData.mockResolvedValue({
